@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Módulo 19 · Cohortes y series temporales — Curso de R y Positron</title>
+<link rel="stylesheet" href="../assets/estilos.css">
+</head>
+<body>
+<main class="contenedor">
+
+<a href="../index.html" class="volver">Volver al índice</a>
+
+<div class="modulo-meta">
+  Módulo 19 <span class="tipo">Fundamental</span>
+</div>
+<h1>Cohortes y series temporales</h1>
+
+<div class="ficha">
+  <dl>
+    <dt>Objetivo</dt><dd>Realizar análisis longitudinal y temporal con cohortes definidas, retención y patrones temporales.</dd>
+    <dt>Duración</dt><dd>6 h</dd>
+    <dt>Prerrequisitos</dt><dd>Módulos 7 y 18.</dd>
+    <dt>Criterio de dominio</dt><dd>Construir una tabla de retención de cohorte con cortes anuales para una cohorte real.</dd>
+    <dt>Anclaje real</dt><dd>Cohorte Ed. Inicial, sesión 13.</dd>
+  </dl>
+</div>
+
+<h2>Introducción</h2>
+
+<p>Una <strong>cohorte</strong> es un grupo de individuos que comparten un evento de origen: estudiantes que ingresaron a pre-kinder en 2020, escuelas que se incorporaron al SLEP en 2023. Seguir cohortes en el tiempo permite responder preguntas que la fotografía cruzada no responde: ¿qué proporción persiste? ¿qué patrones de trayectoria predominan?</p>
+
+<p>Este módulo cubre los patrones operativos de tu seguimiento Ed. Inicial: definición de cohorte, cálculo de retención por corte, manipulación temporal con lubridate avanzado, y elementos básicos de análisis de supervivencia.</p>
+
+<h2>Contenido</h2>
+
+<h3>1. Definir una cohorte</h3>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(dplyr); <span class="tok-funcion">library</span>(lubridate)
+
+<span class="tok-comentario"># Cohorte 2020: estudiantes con primer registro en 2020</span>
+cohorte <span class="tok-operador">&lt;-</span> registros <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(
+    fecha_ingreso <span class="tok-operador">=</span> <span class="tok-funcion">min</span>(fecha, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+    .by <span class="tok-operador">=</span> id_estudiante
+  ) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(<span class="tok-funcion">year</span>(fecha_ingreso) <span class="tok-operador">==</span> <span class="tok-numero">2020</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">pull</span>(id_estudiante)
+
+<span class="tok-comentario"># Panel longitudinal de la cohorte</span>
+panel <span class="tok-operador">&lt;-</span> registros <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(id_estudiante <span class="tok-operador">%in%</span> cohorte) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(
+    anio <span class="tok-operador">=</span> <span class="tok-funcion">year</span>(fecha),
+    anos_desde_ingreso <span class="tok-operador">=</span> anio <span class="tok-operador">-</span> <span class="tok-numero">2020</span>
+  )</code></pre>
+
+<h3>2. Tabla de retención</h3>
+
+<pre><code class="r"><span class="tok-comentario"># ¿Qué proporción de la cohorte sigue activa cada año?</span>
+retencion <span class="tok-operador">&lt;-</span> panel <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(
+    n_activos <span class="tok-operador">=</span> <span class="tok-funcion">n_distinct</span>(id_estudiante),
+    .by <span class="tok-operador">=</span> anio
+  ) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">arrange</span>(anio) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(
+    n_original <span class="tok-operador">=</span> <span class="tok-funcion">first</span>(n_activos),
+    pct_retencion <span class="tok-operador">=</span> n_activos <span class="tok-operador">/</span> n_original
+  )
+
+<span class="tok-comentario"># anio  n_activos  n_original  pct_retencion</span>
+<span class="tok-comentario"># 2020  287        287         1.000</span>
+<span class="tok-comentario"># 2021  264        287         0.920</span>
+<span class="tok-comentario"># 2022  248        287         0.864</span>
+<span class="tok-comentario"># 2023  231        287         0.804</span>
+<span class="tok-comentario"># 2024  219        287         0.763</span></code></pre>
+
+<h3>3. Visualizar trayectorias</h3>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(ggplot2)
+
+<span class="tok-comentario"># Línea de retención</span>
+<span class="tok-funcion">ggplot</span>(retencion, <span class="tok-funcion">aes</span>(anio, pct_retencion)) <span class="tok-operador">+</span>
+  <span class="tok-funcion">geom_line</span>(linewidth <span class="tok-operador">=</span> <span class="tok-numero">1</span>, color <span class="tok-operador">=</span> <span class="tok-cadena">"#0062A0"</span>) <span class="tok-operador">+</span>
+  <span class="tok-funcion">geom_point</span>(size <span class="tok-operador">=</span> <span class="tok-numero">3</span>) <span class="tok-operador">+</span>
+  <span class="tok-funcion">geom_text</span>(<span class="tok-funcion">aes</span>(label <span class="tok-operador">=</span> scales<span class="tok-operador">::</span><span class="tok-funcion">percent</span>(pct_retencion, accuracy <span class="tok-operador">=</span> <span class="tok-numero">0.1</span>)),
+            vjust <span class="tok-operador">=</span> <span class="tok-operador">-</span><span class="tok-numero">1</span>, size <span class="tok-operador">=</span> <span class="tok-numero">3.2</span>) <span class="tok-operador">+</span>
+  <span class="tok-funcion">scale_y_continuous</span>(labels <span class="tok-operador">=</span> scales<span class="tok-operador">::</span><span class="tok-funcion">percent_format</span>(),
+                     limits <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">0.5</span>, <span class="tok-numero">1.05</span>)) <span class="tok-operador">+</span>
+  <span class="tok-funcion">labs</span>(x <span class="tok-operador">=</span> <span class="tok-palabra">NULL</span>, y <span class="tok-operador">=</span> <span class="tok-cadena">"Retención"</span>, title <span class="tok-operador">=</span> <span class="tok-cadena">"Cohorte 2020: retención anual"</span>)
+
+<span class="tok-comentario"># Sankey de transiciones (alluvial)</span>
+<span class="tok-funcion">library</span>(ggalluvial)
+<span class="tok-funcion">ggplot</span>(transiciones,
+       <span class="tok-funcion">aes</span>(x <span class="tok-operador">=</span> anio, stratum <span class="tok-operador">=</span> estado, alluvium <span class="tok-operador">=</span> id_estudiante,
+           fill <span class="tok-operador">=</span> estado)) <span class="tok-operador">+</span>
+  <span class="tok-funcion">geom_flow</span>() <span class="tok-operador">+</span>
+  <span class="tok-funcion">geom_stratum</span>()</code></pre>
+
+<h3>4. Análisis de supervivencia básico</h3>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(survival)
+
+<span class="tok-comentario"># Codificar evento: tiempo hasta deserción</span>
+sup <span class="tok-operador">&lt;-</span> panel <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(
+    tiempo <span class="tok-operador">=</span> <span class="tok-funcion">max</span>(anos_desde_ingreso),
+    evento <span class="tok-operador">=</span> <span class="tok-operador">!</span><span class="tok-funcion">any</span>(anio <span class="tok-operador">==</span> <span class="tok-numero">2024</span>),   <span class="tok-comentario"># TRUE si desertó antes de 2024</span>
+    .by <span class="tok-operador">=</span> id_estudiante
+  )
+
+<span class="tok-comentario"># Kaplan-Meier</span>
+km <span class="tok-operador">&lt;-</span> <span class="tok-funcion">survfit</span>(<span class="tok-funcion">Surv</span>(tiempo, evento) <span class="tok-operador">~</span> <span class="tok-numero">1</span>, data <span class="tok-operador">=</span> sup)
+<span class="tok-funcion">plot</span>(km)
+
+<span class="tok-funcion">library</span>(survminer)
+<span class="tok-funcion">ggsurvplot</span>(km, data <span class="tok-operador">=</span> sup,
+           conf.int <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>,
+           xlab <span class="tok-operador">=</span> <span class="tok-cadena">"Años desde ingreso"</span>,
+           ylab <span class="tok-operador">=</span> <span class="tok-cadena">"Probabilidad de permanecer"</span>)</code></pre>
+
+<h3>5. Operaciones temporales</h3>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(lubridate)
+
+<span class="tok-comentario"># Componentes ya cubiertos (módulo 7)</span>
+<span class="tok-funcion">year</span>(fecha); <span class="tok-funcion">month</span>(fecha); <span class="tok-funcion">wday</span>(fecha)
+
+<span class="tok-comentario"># Aritmética</span>
+fecha <span class="tok-operador">+</span> <span class="tok-funcion">days</span>(<span class="tok-numero">30</span>)
+fecha <span class="tok-operador">%m+%</span> <span class="tok-funcion">months</span>(<span class="tok-numero">1</span>)   <span class="tok-comentario"># %m+% maneja correctamente fines de mes</span>
+
+<span class="tok-comentario"># Intervalos</span>
+inicio <span class="tok-operador">&lt;-</span> <span class="tok-funcion">ymd</span>(<span class="tok-cadena">"2020-03-01"</span>)
+fin <span class="tok-operador">&lt;-</span> <span class="tok-funcion">ymd</span>(<span class="tok-cadena">"2024-12-31"</span>)
+intervalo <span class="tok-operador">&lt;-</span> <span class="tok-funcion">interval</span>(inicio, fin)
+intervalo <span class="tok-operador">/</span> <span class="tok-funcion">years</span>(<span class="tok-numero">1</span>)   <span class="tok-comentario"># años entre fechas</span>
+
+<span class="tok-comentario"># Truncar a unidad</span>
+<span class="tok-funcion">floor_date</span>(fecha, <span class="tok-cadena">"month"</span>)
+<span class="tok-funcion">floor_date</span>(fecha, <span class="tok-cadena">"quarter"</span>)
+<span class="tok-funcion">floor_date</span>(fecha, <span class="tok-cadena">"year"</span>)
+
+<span class="tok-comentario"># Diferencias entre fechas consecutivas (por estudiante)</span>
+panel <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">arrange</span>(id_estudiante, fecha) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(
+    dias_desde_anterior <span class="tok-operador">=</span> <span class="tok-funcion">as.numeric</span>(fecha <span class="tok-operador">-</span> <span class="tok-funcion">lag</span>(fecha)),
+    .by <span class="tok-operador">=</span> id_estudiante
+  )</code></pre>
+
+<h3>6. Series temporales con slider</h3>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(slider)
+
+<span class="tok-comentario"># Promedio móvil de 3 puntos</span>
+serie <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">arrange</span>(fecha) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(prom_movil <span class="tok-operador">=</span> <span class="tok-funcion">slide_dbl</span>(tasa, mean, .before <span class="tok-operador">=</span> <span class="tok-numero">1</span>, .after <span class="tok-operador">=</span> <span class="tok-numero">1</span>))
+
+<span class="tok-comentario"># Por grupo</span>
+serie <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">arrange</span>(rbd, fecha) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(
+    prom_3m <span class="tok-operador">=</span> <span class="tok-funcion">slide_dbl</span>(tasa, mean, .before <span class="tok-operador">=</span> <span class="tok-numero">2</span>, .complete <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+    .by <span class="tok-operador">=</span> rbd
+  )
+
+<span class="tok-comentario"># Operaciones con ventana basada en fecha (no en filas)</span>
+serie <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(
+    prom_ult_mes <span class="tok-operador">=</span> <span class="tok-funcion">slide_index_dbl</span>(
+      tasa, fecha, mean,
+      .before <span class="tok-operador">=</span> <span class="tok-funcion">days</span>(<span class="tok-numero">30</span>),
+      .complete <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>
+    )
+  )</code></pre>
+
+<h3>7. Joins temporales</h3>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(dplyr)
+
+<span class="tok-comentario"># Asignar a cada registro de asistencia la condición vigente</span>
+<span class="tok-comentario"># del estudiante (que cambia en fechas distintas)</span>
+panel <span class="tok-operador">&lt;-</span> registros_asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">left_join</span>(
+    condiciones <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">select</span>(id_estudiante, desde, hasta, condicion),
+    by <span class="tok-operador">=</span> <span class="tok-cadena">"id_estudiante"</span>,
+    relationship <span class="tok-operador">=</span> <span class="tok-cadena">"many-to-many"</span>
+  ) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(fecha <span class="tok-operador">&gt;=</span> desde, fecha <span class="tok-operador">&lt;=</span> hasta)
+
+<span class="tok-comentario"># Para joins por proximidad temporal (rolling join), data.table es más natural:</span>
+<span class="tok-funcion">library</span>(data.table)
+asistencia_dt <span class="tok-operador">&lt;-</span> <span class="tok-funcion">as.data.table</span>(registros_asistencia)
+condiciones_dt <span class="tok-operador">&lt;-</span> <span class="tok-funcion">as.data.table</span>(condiciones)
+
+<span class="tok-funcion">setkey</span>(asistencia_dt, id_estudiante, fecha)
+<span class="tok-funcion">setkey</span>(condiciones_dt, id_estudiante, fecha_cambio)
+
+<span class="tok-comentario"># Asigna la condición más reciente antes de cada registro de asistencia</span>
+asistencia_dt[condiciones_dt, condicion :<span class="tok-operador">=</span> i.condicion, roll <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>]</code></pre>
+
+<h2>Ejercicios resueltos</h2>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 1</h4>
+  <p>Construye una tabla de retención para la cohorte 2020 con corte anual y porcentaje de retención respecto al año inicial.</p>
+  <details><summary></summary>
+    <pre><code class="r">cohorte_2020 <span class="tok-operador">&lt;-</span> registros <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(fecha_ingreso <span class="tok-operador">=</span> <span class="tok-funcion">min</span>(fecha), .by <span class="tok-operador">=</span> id_estudiante) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(<span class="tok-funcion">year</span>(fecha_ingreso) <span class="tok-operador">==</span> <span class="tok-numero">2020</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">pull</span>(id_estudiante)
+
+retencion <span class="tok-operador">&lt;-</span> registros <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(id_estudiante <span class="tok-operador">%in%</span> cohorte_2020) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(anio <span class="tok-operador">=</span> <span class="tok-funcion">year</span>(fecha)) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(n_activos <span class="tok-operador">=</span> <span class="tok-funcion">n_distinct</span>(id_estudiante), .by <span class="tok-operador">=</span> anio) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">arrange</span>(anio) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(
+    n_original <span class="tok-operador">=</span> <span class="tok-funcion">first</span>(n_activos),
+    pct <span class="tok-operador">=</span> n_activos <span class="tok-operador">/</span> n_original
+  )
+
+retencion <span class="tok-pipe">|&gt;</span>
+  flextable<span class="tok-operador">::</span><span class="tok-funcion">flextable</span>() <span class="tok-pipe">|&gt;</span>
+  flextable<span class="tok-operador">::</span><span class="tok-funcion">colformat_double</span>(j <span class="tok-operador">=</span> <span class="tok-cadena">"pct"</span>, digits <span class="tok-operador">=</span> <span class="tok-numero">1</span>, suffix <span class="tok-operador">=</span> <span class="tok-cadena">"%"</span>)</code></pre>
+  </details>
+</div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 2</h4>
+  <p>Promedio móvil de 3 meses de la tasa de asistencia por escuela.</p>
+  <details><summary></summary>
+    <pre><code class="r"><span class="tok-funcion">library</span>(slider)
+
+asistencia_mensual <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">arrange</span>(rbd, fecha) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(
+    prom_3m <span class="tok-operador">=</span> <span class="tok-funcion">slide_dbl</span>(tasa, mean, .before <span class="tok-operador">=</span> <span class="tok-numero">2</span>, .complete <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+    .by <span class="tok-operador">=</span> rbd
+  )</code></pre>
+  </details>
+</div>
+
+<h2>Ejercicios propuestos</h2>
+
+<ol>
+  <li>Replica la tabla de retención sobre tu cohorte real Ed. Inicial. Compara con resultados previos.</li>
+  <li>Construye un gráfico de Sankey/alluvial mostrando transiciones entre estados año a año.</li>
+  <li>Aplica un Kaplan-Meier sobre tu cohorte y reporta probabilidad de retención a 5 años.</li>
+  <li>Investiga el paquete <code>tsibble</code> y conviértete un dataset mensual al formato tsibble. ¿Qué ventajas ofrece sobre tibble normal?</li>
+  <li>Calcula promedio móvil con ventana basada en fechas (no filas) usando <code>slide_index_dbl</code>.</li>
+  <li>Investiga el paquete <code>fable</code> para forecasting básico de tu serie de asistencia.</li>
+</ol>
+
+<h2>Cierre</h2>
+
+<p>El análisis de cohortes es la diferencia entre "qué pasa hoy" y "qué pasa con el tiempo". Para tu seguimiento Ed. Inicial, la mecánica cubierta aquí es la base: cohorte → retención → trayectoria → supervivencia. El módulo opcional 20 extiende esto a inferencia con muestras complejas, relevante si trabajas con SIMCE estratificado.</p>
+
+<nav class="nav-modulo">
+  <a href="18-modelos-mixtos.html" class="anterior">
+    <span class="etiqueta">Anterior</span>
+    Módulo 18 · Modelos mixtos
+  </a>
+  <a href="20-muestras-complejas.html" class="siguiente">
+    <span class="etiqueta">Siguiente</span>
+    Módulo 20 · Muestras complejas
+  </a>
+</nav>
+
+</main>
+</body>
+</html>

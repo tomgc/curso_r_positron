@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Módulo 4 · Funciones, scope y vectorización — Curso de R y Positron</title>
+<link rel="stylesheet" href="../assets/estilos.css">
+</head>
+<body>
+<main class="contenedor">
+
+<a href="../index.html" class="volver">Volver al índice</a>
+
+<div class="modulo-meta">
+  Módulo 4 <span class="tipo">Fundamental</span>
+</div>
+<h1>Funciones, scope y vectorización</h1>
+
+<div class="ficha">
+  <dl>
+    <dt>Objetivo</dt><dd>Escribir funciones limpias y pensar vectorialmente en lugar de iterativamente.</dd>
+    <dt>Duración</dt><dd>5 h</dd>
+    <dt>Prerrequisitos</dt><dd>Módulos 2 y 3.</dd>
+    <dt>Criterio de dominio</dt><dd>Reescribir un loop for sobre un vector como expresión vectorizada equivalente.</dd>
+    <dt>Anclaje real</dt><dd>Refactor de cálculos de tasa de asistencia en funciones reutilizables.</dd>
+  </dl>
+</div>
+
+<h2>Introducción</h2>
+
+<p>R es un lenguaje funcional. Esto no es jerga académica: significa que las funciones son ciudadanos de primera clase — se pasan como argumentos, se devuelven, se asignan a variables. Más concreto: dominar funciones es la diferencia entre copiar y pegar bloques de código (con bugs introducidos en cada copia) y refactorizar tu pipeline en piezas reutilizables.</p>
+
+<p>La vectorización es la otra mitad. R está pensado para operar sobre vectores enteros de una vez. Cuando intentas usar loops <code>for</code> al estilo Python, no solo el código es más largo: corre más lento y es más difícil de leer.</p>
+
+<h2>Contenido</h2>
+
+<h3>1. Anatomía de una función</h3>
+
+<pre><code class="r">calcular_tasa <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(asistencias, total) {
+  asistencias <span class="tok-operador">/</span> total
+}
+
+<span class="tok-funcion">calcular_tasa</span>(<span class="tok-numero">85</span>, <span class="tok-numero">100</span>)        <span class="tok-comentario"># 0.85</span>
+<span class="tok-funcion">calcular_tasa</span>(<span class="tok-funcion">c</span>(<span class="tok-numero">85</span>, <span class="tok-numero">90</span>, <span class="tok-numero">70</span>), <span class="tok-funcion">c</span>(<span class="tok-numero">100</span>, <span class="tok-numero">100</span>, <span class="tok-numero">80</span>))  <span class="tok-comentario"># vectorizado</span></code></pre>
+
+<p>Componentes: nombre, lista de argumentos formales, cuerpo entre llaves, y valor de retorno (lo último que se evalúa, o lo que pase explícito <code>return()</code>).</p>
+
+<div class="aviso"><strong>¿Cuándo usar return() explícito?</strong>
+Solo cuando necesites salir antes del final del cuerpo (early return en una validación, por ejemplo). En el caso normal, omítelo. R devuelve el último valor evaluado por defecto y el estilo idiomático prefiere esa forma.
+</div>
+
+<pre><code class="r"><span class="tok-comentario"># Early return justificado</span>
+validar_y_calcular <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(x) {
+  <span class="tok-palabra">if</span> (<span class="tok-funcion">length</span>(x) <span class="tok-operador">==</span> <span class="tok-numero">0</span>) <span class="tok-palabra">return</span>(<span class="tok-palabra">NA_real_</span>)
+  <span class="tok-palabra">if</span> (<span class="tok-funcion">all</span>(<span class="tok-funcion">is.na</span>(x))) <span class="tok-palabra">return</span>(<span class="tok-palabra">NA_real_</span>)
+  <span class="tok-funcion">mean</span>(x, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+}</code></pre>
+
+<h3>2. Argumentos: posición, nombre y defaults</h3>
+
+<pre><code class="r">resumir <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(x, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>, redondeo <span class="tok-operador">=</span> <span class="tok-numero">2</span>) {
+  <span class="tok-funcion">round</span>(<span class="tok-funcion">mean</span>(x, na.rm <span class="tok-operador">=</span> na.rm), redondeo)
+}
+
+<span class="tok-comentario"># Las tres llamadas son equivalentes:</span>
+<span class="tok-funcion">resumir</span>(<span class="tok-funcion">c</span>(<span class="tok-numero">1</span>, <span class="tok-numero">2</span>, <span class="tok-palabra">NA</span>, <span class="tok-numero">4</span>))
+<span class="tok-funcion">resumir</span>(<span class="tok-funcion">c</span>(<span class="tok-numero">1</span>, <span class="tok-numero">2</span>, <span class="tok-palabra">NA</span>, <span class="tok-numero">4</span>), na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>, redondeo <span class="tok-operador">=</span> <span class="tok-numero">2</span>)
+<span class="tok-funcion">resumir</span>(x <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">1</span>, <span class="tok-numero">2</span>, <span class="tok-palabra">NA</span>, <span class="tok-numero">4</span>))
+
+<span class="tok-comentario"># Sin nombres, el orden importa:</span>
+<span class="tok-funcion">resumir</span>(<span class="tok-funcion">c</span>(<span class="tok-numero">1</span>, <span class="tok-numero">2</span>, <span class="tok-palabra">NA</span>, <span class="tok-numero">4</span>), <span class="tok-palabra">TRUE</span>, <span class="tok-numero">0</span>)
+<span class="tok-funcion">resumir</span>(<span class="tok-funcion">c</span>(<span class="tok-numero">1</span>, <span class="tok-numero">2</span>, <span class="tok-palabra">NA</span>, <span class="tok-numero">4</span>), <span class="tok-numero">0</span>, <span class="tok-palabra">TRUE</span>)    <span class="tok-comentario"># ¡distinto resultado!</span></code></pre>
+
+<div class="dato-clave"><strong>Convención de estilo</strong>
+En código que entregas: <strong>nombra todos los argumentos no obvios</strong>. <code>round(x, 2)</code> es claro. <code>filter_complex(df, TRUE, FALSE, 5, TRUE)</code> es un acertijo. Argumentos posicionales solo para el primero o dos primeros cuando son obvios.
+</div>
+
+<h3>3. El argumento <code>...</code></h3>
+
+<p>Los tres puntos permiten pasar argumentos adicionales que la función no necesita procesar directamente, generalmente para reenviarlos a otra función interna.</p>
+
+<pre><code class="r">graficar_serie <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(x, y, ...) {
+  <span class="tok-funcion">plot</span>(x, y, ...)   <span class="tok-comentario"># los ... van a parar a plot()</span>
+}
+
+<span class="tok-funcion">graficar_serie</span>(<span class="tok-numero">1</span>:<span class="tok-numero">10</span>, (<span class="tok-numero">1</span>:<span class="tok-numero">10</span>)<span class="tok-operador">^</span><span class="tok-numero">2</span>, col <span class="tok-operador">=</span> <span class="tok-cadena">"red"</span>, pch <span class="tok-operador">=</span> <span class="tok-numero">19</span>, main <span class="tok-operador">=</span> <span class="tok-cadena">"Cuadrados"</span>)</code></pre>
+
+<p>Lo usarás mucho cuando escribas wrappers (envoltorios) de funciones que ya existen y necesitas permitir customización sin re-declarar 30 argumentos. Por ejemplo, un wrapper de <code>ggsave()</code> con tus defaults SLEP:</p>
+
+<pre><code class="r">guardar_grafico <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(plot, archivo, ...) {
+  <span class="tok-funcion">ggsave</span>(
+    filename <span class="tok-operador">=</span> here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"output"</span>, <span class="tok-cadena">"graficos"</span>, archivo),
+    plot <span class="tok-operador">=</span> plot,
+    width <span class="tok-operador">=</span> <span class="tok-numero">8</span>, height <span class="tok-operador">=</span> <span class="tok-numero">5</span>, dpi <span class="tok-operador">=</span> <span class="tok-numero">300</span>,
+    ...   <span class="tok-comentario"># acepta override de cualquier parámetro</span>
+  )
+}
+
+<span class="tok-funcion">guardar_grafico</span>(mi_plot, <span class="tok-cadena">"asistencia.svg"</span>)
+<span class="tok-funcion">guardar_grafico</span>(mi_plot, <span class="tok-cadena">"asistencia_grande.png"</span>, width <span class="tok-operador">=</span> <span class="tok-numero">12</span>)  <span class="tok-comentario"># override</span></code></pre>
+
+<h3>4. Scope léxico: qué ve una función</h3>
+
+<p>Una función ve: sus argumentos, lo que define en su cuerpo, y todo lo que esté en el entorno donde se <em>definió</em> (no donde se llama). Esto es <strong>scope léxico</strong>. Implicación crítica:</p>
+
+<pre><code class="r">umbral <span class="tok-operador">&lt;-</span> <span class="tok-numero">200</span>
+
+es_grande <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(n) {
+  n <span class="tok-operador">&gt;</span> umbral   <span class="tok-comentario"># busca umbral en el entorno donde se DEFINIÓ</span>
+}
+
+<span class="tok-funcion">es_grande</span>(<span class="tok-numero">150</span>)   <span class="tok-comentario"># FALSE</span>
+
+<span class="tok-comentario"># Cambiar umbral afuera SÍ afecta el comportamiento:</span>
+umbral <span class="tok-operador">&lt;-</span> <span class="tok-numero">100</span>
+<span class="tok-funcion">es_grande</span>(<span class="tok-numero">150</span>)   <span class="tok-comentario"># TRUE — la función mira al entorno global</span></code></pre>
+
+<div class="aviso"><strong>Riesgo silencioso</strong>
+Una función que depende de variables del entorno global es <strong>impura</strong>: su resultado cambia según quién haya tocado el global. Esto rompe la reproducibilidad. Regla: si una función necesita <code>umbral</code>, recíbelo como argumento. No lo busques afuera.
+</div>
+
+<pre><code class="r"><span class="tok-comentario"># Mal: impuro</span>
+umbral_aprob <span class="tok-operador">&lt;-</span> <span class="tok-numero">4.0</span>
+clasificar <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(nota) {
+  <span class="tok-funcion">ifelse</span>(nota <span class="tok-operador">&gt;=</span> umbral_aprob, <span class="tok-cadena">"aprobado"</span>, <span class="tok-cadena">"reprobado"</span>)
+}
+
+<span class="tok-comentario"># Bien: puro</span>
+clasificar <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(nota, umbral <span class="tok-operador">=</span> <span class="tok-numero">4.0</span>) {
+  <span class="tok-funcion">ifelse</span>(nota <span class="tok-operador">&gt;=</span> umbral, <span class="tok-cadena">"aprobado"</span>, <span class="tok-cadena">"reprobado"</span>)
+}</code></pre>
+
+<h3>5. Funciones lambda con <code>\(x)</code></h3>
+
+<p>Desde R 4.1 existe sintaxis corta para funciones anónimas. Útil cuando vas a usar una función una sola vez dentro de otra.</p>
+
+<pre><code class="r"><span class="tok-comentario"># Sintaxis tradicional</span>
+<span class="tok-funcion">sapply</span>(<span class="tok-numero">1</span>:<span class="tok-numero">5</span>, <span class="tok-palabra">function</span>(x) x<span class="tok-operador">^</span><span class="tok-numero">2</span>)
+
+<span class="tok-comentario"># Sintaxis nueva (recomendada)</span>
+<span class="tok-funcion">sapply</span>(<span class="tok-numero">1</span>:<span class="tok-numero">5</span>, \(x) x<span class="tok-operador">^</span><span class="tok-numero">2</span>)
+
+<span class="tok-comentario"># Equivalente con purrr (sección 7)</span>
+purrr<span class="tok-operador">::</span><span class="tok-funcion">map_dbl</span>(<span class="tok-numero">1</span>:<span class="tok-numero">5</span>, \(x) x<span class="tok-operador">^</span><span class="tok-numero">2</span>)
+
+<span class="tok-comentario"># Lambda con múltiples argumentos</span>
+<span class="tok-funcion">mapply</span>(\(a, b) a <span class="tok-operador">*</span> b <span class="tok-operador">+</span> <span class="tok-numero">1</span>, <span class="tok-numero">1</span>:<span class="tok-numero">3</span>, <span class="tok-numero">4</span>:<span class="tok-numero">6</span>)</code></pre>
+
+<h3>6. Vectorización: la mentalidad correcta</h3>
+
+<p>Lo que en Python se escribe como un loop, en R idiomático se escribe como operación sobre el vector completo.</p>
+
+<pre><code class="r"><span class="tok-comentario"># Anti-patrón: pensar en loops</span>
+notas <span class="tok-operador">&lt;-</span> <span class="tok-funcion">c</span>(<span class="tok-numero">5.2</span>, <span class="tok-numero">6.7</span>, <span class="tok-numero">4.8</span>, <span class="tok-numero">7.0</span>, <span class="tok-numero">5.5</span>)
+aprobados <span class="tok-operador">&lt;-</span> <span class="tok-funcion">vector</span>(<span class="tok-cadena">"logical"</span>, <span class="tok-funcion">length</span>(notas))
+<span class="tok-palabra">for</span> (i <span class="tok-palabra">in</span> <span class="tok-funcion">seq_along</span>(notas)) {
+  aprobados[i] <span class="tok-operador">&lt;-</span> notas[i] <span class="tok-operador">&gt;=</span> <span class="tok-numero">4.0</span>
+}
+
+<span class="tok-comentario"># Idiomático en R: una sola línea, sin loop visible</span>
+aprobados <span class="tok-operador">&lt;-</span> notas <span class="tok-operador">&gt;=</span> <span class="tok-numero">4.0</span>
+
+<span class="tok-comentario"># Otro ejemplo: tasa de asistencia de 10.000 estudiantes</span>
+<span class="tok-comentario"># Mal: for + append</span>
+<span class="tok-comentario"># Bien: división vectorizada</span>
+tasas <span class="tok-operador">&lt;-</span> presentes <span class="tok-operador">/</span> total_dias</code></pre>
+
+<div class="dato-clave"><strong>Cuándo SÍ usar loops</strong>
+Cuando cada iteración depende de la anterior (cálculos acumulados que no se pueden expresar con <code>cumsum</code> u operaciones similares), cuando haces operaciones de I/O secuenciales (escribir archivos numerados), o cuando la lógica es genuinamente iterativa. Pero antes de escribir <code>for</code>, pregúntate: "¿hay una versión vectorizada?". 90% de las veces la hay.
+</div>
+
+<p>Operaciones vectorizadas comunes que reemplazan loops:</p>
+
+<table>
+<thead><tr><th>Tarea</th><th>Loop ingenuo</th><th>Versión vectorizada</th></tr></thead>
+<tbody>
+<tr><td>Suma acumulada</td><td><code>for(i) total[i] &lt;- total[i-1] + x[i]</code></td><td><code>cumsum(x)</code></td></tr>
+<tr><td>Máximo móvil</td><td><code>for(i) max[i] &lt;- max(...)</code></td><td><code>cummax(x)</code> o <code>slider::slide_max()</code></td></tr>
+<tr><td>Condicional elemento a elemento</td><td><code>for(i) y[i] &lt;- if(x[i]&gt;0) ...</code></td><td><code>ifelse(x &gt; 0, ..., ...)</code></td></tr>
+<tr><td>Aplicar función a cada elemento</td><td><code>for(i) y[i] &lt;- f(x[i])</code></td><td><code>sapply(x, f)</code> o <code>purrr::map_dbl(x, f)</code></td></tr>
+</tbody>
+</table>
+
+<h3>7. Familia apply y purrr::map</h3>
+
+<p>Cuando necesitas aplicar una función a cada elemento de un vector o lista (y la función no es vectorizada nativamente), no escribas un loop: usa la familia <code>apply</code> de base R o <code>purrr::map</code> del tidyverse.</p>
+
+<pre><code class="r">archivos <span class="tok-operador">&lt;-</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"escuela1.csv"</span>, <span class="tok-cadena">"escuela2.csv"</span>, <span class="tok-cadena">"escuela3.csv"</span>)
+
+<span class="tok-comentario"># Base R</span>
+lista_dfs <span class="tok-operador">&lt;-</span> <span class="tok-funcion">lapply</span>(archivos, readr<span class="tok-operador">::</span>read_csv)   <span class="tok-comentario"># devuelve lista</span>
+
+<span class="tok-comentario"># Tidyverse (preferido por consistencia)</span>
+<span class="tok-funcion">library</span>(purrr)
+lista_dfs <span class="tok-operador">&lt;-</span> <span class="tok-funcion">map</span>(archivos, readr<span class="tok-operador">::</span>read_csv)      <span class="tok-comentario"># devuelve lista</span>
+df_completo <span class="tok-operador">&lt;-</span> <span class="tok-funcion">map_dfr</span>(archivos, readr<span class="tok-operador">::</span>read_csv)  <span class="tok-comentario"># bind_rows automático</span></code></pre>
+
+<p>Las variantes <code>_dbl</code>, <code>_chr</code>, <code>_lgl</code>, <code>_int</code> de <code>map</code> fuerzan el tipo de salida y dan error si no coincide. Esto es deseable: errores explícitos sobre output inconsistente.</p>
+
+<pre><code class="r"><span class="tok-comentario"># Calcular tasa por archivo y obtener un vector numérico</span>
+tasas <span class="tok-operador">&lt;-</span> <span class="tok-funcion">map_dbl</span>(lista_dfs, \(df) <span class="tok-funcion">mean</span>(df$asistio, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>))
+
+<span class="tok-comentario"># Si una iteración no devuelve double, falla con error claro:</span>
+<span class="tok-comentario"># Error: Result must be a single double, not character of length 1</span></code></pre>
+
+<h2>Ejercicios resueltos</h2>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 1</h4>
+  <p>Reescribe sin loop: calcular el promedio móvil de 3 puntos para un vector.</p>
+  <details><summary></summary>
+    <p>Versión con loop (la que no quieres escribir):</p>
+    <pre><code class="r">x <span class="tok-operador">&lt;-</span> <span class="tok-funcion">runif</span>(<span class="tok-numero">100</span>)
+prom_movil <span class="tok-operador">&lt;-</span> <span class="tok-funcion">vector</span>(<span class="tok-cadena">"numeric"</span>, <span class="tok-funcion">length</span>(x))
+<span class="tok-palabra">for</span> (i <span class="tok-palabra">in</span> <span class="tok-numero">2</span>:(<span class="tok-funcion">length</span>(x)<span class="tok-operador">-</span><span class="tok-numero">1</span>)) {
+  prom_movil[i] <span class="tok-operador">&lt;-</span> <span class="tok-funcion">mean</span>(x[(i<span class="tok-operador">-</span><span class="tok-numero">1</span>):(i<span class="tok-operador">+</span><span class="tok-numero">1</span>)])
+}</code></pre>
+    <p>Versión vectorizada con <code>slider</code>:</p>
+    <pre><code class="r"><span class="tok-funcion">library</span>(slider)
+prom_movil <span class="tok-operador">&lt;-</span> <span class="tok-funcion">slide_dbl</span>(x, mean, .before <span class="tok-operador">=</span> <span class="tok-numero">1</span>, .after <span class="tok-operador">=</span> <span class="tok-numero">1</span>, .complete <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)</code></pre>
+    <p>Más corto, más rápido, y deja explícitos los extremos (qué hacer cuando no hay vecinos suficientes).</p>
+  </details>
+</div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 2</h4>
+  <p>Convierte esta función impura en pura recibiendo el umbral como argumento.</p>
+  <pre><code class="r">umbral_aprobacion <span class="tok-operador">&lt;-</span> <span class="tok-numero">4.0</span>
+clasificar <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(nota) {
+  <span class="tok-palabra">if</span> (nota <span class="tok-operador">&gt;=</span> umbral_aprobacion) <span class="tok-cadena">"aprobado"</span> <span class="tok-palabra">else</span> <span class="tok-cadena">"reprobado"</span>
+}</code></pre>
+  <details><summary></summary>
+    <pre><code class="r">clasificar <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(nota, umbral <span class="tok-operador">=</span> <span class="tok-numero">4.0</span>) {
+  <span class="tok-funcion">ifelse</span>(nota <span class="tok-operador">&gt;=</span> umbral, <span class="tok-cadena">"aprobado"</span>, <span class="tok-cadena">"reprobado"</span>)
+}
+
+<span class="tok-comentario"># Vectorizada gracias a ifelse (no if):</span>
+<span class="tok-funcion">clasificar</span>(<span class="tok-funcion">c</span>(<span class="tok-numero">5.2</span>, <span class="tok-numero">3.8</span>, <span class="tok-numero">6.0</span>))
+<span class="tok-comentario"># "aprobado" "reprobado" "aprobado"</span></code></pre>
+    <p>Dos cambios: el umbral pasa a ser argumento con default, y <code>if</code> escalar se convierte en <code>ifelse</code> vectorizado para que la función trabaje sobre vectores de notas, no una a la vez.</p>
+  </details>
+</div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 3</h4>
+  <p>Tienes una carpeta con 10 Excels de asistencia mensual (uno por mes). Lee todos y consolida en un solo tibble.</p>
+  <details><summary></summary>
+    <pre><code class="r"><span class="tok-funcion">library</span>(readxl)
+<span class="tok-funcion">library</span>(purrr)
+<span class="tok-funcion">library</span>(here)
+
+archivos <span class="tok-operador">&lt;-</span> <span class="tok-funcion">list.files</span>(
+  <span class="tok-funcion">here</span>(<span class="tok-cadena">"data"</span>, <span class="tok-cadena">"asistencia_2025"</span>),
+  pattern <span class="tok-operador">=</span> <span class="tok-cadena">"\\.xlsx$"</span>,
+  full.names <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>
+)
+
+<span class="tok-comentario"># map devuelve lista, list_rbind apila como bind_rows</span>
+consolidado <span class="tok-operador">&lt;-</span> archivos <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">map</span>(read_excel) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">list_rbind</span>()
+
+<span class="tok-comentario"># Equivalente más corto en una línea:</span>
+consolidado <span class="tok-operador">&lt;-</span> <span class="tok-funcion">map_dfr</span>(archivos, read_excel)</code></pre>
+    <p>Si necesitas agregar el nombre del archivo como columna para trazabilidad:</p>
+    <pre><code class="r">consolidado <span class="tok-operador">&lt;-</span> archivos <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">set_names</span>(\(x) <span class="tok-funcion">basename</span>(x)) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">map</span>(read_excel) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">list_rbind</span>(names_to <span class="tok-operador">=</span> <span class="tok-cadena">"archivo_origen"</span>)</code></pre>
+  </details>
+</div>
+
+<h2>Ejercicios propuestos</h2>
+
+<ol>
+  <li>Escribe una función <code>tasa_asistencia(df, .by)</code> que reciba un data.frame con columna <code>asistio</code> (lógica o 0/1) y agrupe por las columnas que le indiques. Devuelve un tibble. Pista: usa <code>{{ .by }}</code> para pasar columnas (módulo 9 lo profundiza).</li>
+  <li>Investiga la diferencia entre <code>sapply()</code>, <code>vapply()</code> y <code>lapply()</code>. ¿Cuál es más seguro y por qué?</li>
+  <li>Refactoriza un script tuyo identificando un patrón que se repita 3+ veces. Extrae ese patrón a una función. Compara líneas antes/después.</li>
+  <li>Escribe una función que reciba <code>...</code> y los pase a <code>paste()</code> agregando un separador fijo. Demuestra que funciona con 2, 3 y 5 argumentos.</li>
+  <li>Toma este loop y reescríbelo sin loop:
+    <pre><code class="r">x <span class="tok-operador">&lt;-</span> <span class="tok-numero">1</span>:<span class="tok-numero">1000</span>
+y <span class="tok-operador">&lt;-</span> <span class="tok-funcion">numeric</span>(<span class="tok-funcion">length</span>(x))
+<span class="tok-palabra">for</span> (i <span class="tok-palabra">in</span> <span class="tok-funcion">seq_along</span>(x)) {
+  y[i] <span class="tok-operador">&lt;-</span> <span class="tok-palabra">if</span> (x[i] <span class="tok-operador">%%</span> <span class="tok-numero">2</span> <span class="tok-operador">==</span> <span class="tok-numero">0</span>) x[i] <span class="tok-operador">*</span> <span class="tok-numero">2</span> <span class="tok-palabra">else</span> x[i] <span class="tok-operador">*</span> <span class="tok-numero">3</span> <span class="tok-operador">+</span> <span class="tok-numero">1</span>
+}</code></pre>
+  </li>
+  <li>Crea una función impura (que dependa de una variable global) y otra pura equivalente. Demuestra con un ejemplo concreto por qué la pura es más confiable.</li>
+</ol>
+
+<h2>Cierre</h2>
+
+<p>Cuando frente a un script que repite código tres veces tu instinto sea "esto debería ser una función" y cuando frente a un loop tu instinto sea "¿hay versión vectorizada?", el módulo está cumplido. Ambos reflejos son lo que distingue código sostenible de un script que crece descontroladamente.</p>
+
+<nav class="nav-modulo">
+  <a href="03-subsetting.html" class="anterior">
+    <span class="etiqueta">Anterior</span>
+    Módulo 3 · Subsetting en R base
+  </a>
+  <a href="05-pipe-nativo.html" class="siguiente">
+    <span class="etiqueta">Siguiente</span>
+    Módulo 5 · El pipe nativo
+  </a>
+</nav>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Módulo 8 · Estructura de proyectos — Curso de R y Positron</title>
+<link rel="stylesheet" href="../assets/estilos.css">
+</head>
+<body>
+<main class="contenedor">
+
+<a href="../index.html" class="volver">Volver al índice</a>
+
+<div class="modulo-meta">
+  Módulo 8 <span class="tipo">Fundamental</span>
+</div>
+<h1>Estructura de proyectos reproducibles</h1>
+
+<div class="ficha">
+  <dl>
+    <dt>Objetivo</dt><dd>Diseñar proyectos R que otra persona (o tú en 6 meses) pueda abrir y ejecutar sin romperse.</dd>
+    <dt>Duración</dt><dd>3 h</dd>
+    <dt>Prerrequisitos</dt><dd>Módulo 1.</dd>
+    <dt>Criterio de dominio</dt><dd>Inicializar un proyecto vacío con estructura completa, .Rprofile, .gitignore y renv funcional en menos de 5 minutos.</dd>
+    <dt>Anclaje real</dt><dd>Tu estructura 00_datos/...06_salidas/ del pipeline SIMCE.</dd>
+  </dl>
+</div>
+
+<h2>Introducción</h2>
+
+<p>Un proyecto bien estructurado es la diferencia entre poder retomar tu trabajo en 6 meses o tener que reconstruirlo. Este módulo es corto pero define convenciones que vas a usar el resto del curso y del resto de tu vida profesional con R.</p>
+
+<p>Las convenciones aquí siguen tu propio sistema (carpetas numeradas en español sin tildes para contenido, inglés para raíz) y agregan lo que necesitas para reproducibilidad: gestión de paquetes con renv, rutas portables con here, configuración local con .Rprofile.</p>
+
+<h2>Contenido</h2>
+
+<h3>1. Estructura canónica</h3>
+
+<pre><code class="r">mi<span class="tok-operador">-</span>proyecto<span class="tok-operador">/</span>
+├── README.md                  <span class="tok-comentario"># qué hace este proyecto, cómo correrlo</span>
+├── .Rprofile                  <span class="tok-comentario"># opciones que se cargan al abrir</span>
+├── .gitignore                 <span class="tok-comentario"># qué NO subir a git</span>
+├── renv.lock                  <span class="tok-comentario"># versiones exactas de paquetes</span>
+├── renv<span class="tok-operador">/</span>                      <span class="tok-comentario"># entorno aislado (creado por renv)</span>
+├── mi<span class="tok-operador">-</span>proyecto.Rproj          <span class="tok-comentario"># archivo de proyecto (si usas .Rproj)</span>
+├── R<span class="tok-operador">/</span>                         <span class="tok-comentario"># funciones reutilizables</span>
+│   ├── utils.R
+│   └── funciones_tabla.R
+├── data<span class="tok-operador">/</span>                      <span class="tok-comentario"># datos crudos (read-only)</span>
+│   ├── asistencia_2024.csv
+│   └── escuelas.csv
+├── scripts<span class="tok-operador">/</span>                   <span class="tok-comentario"># scripts de análisis numerados por orden</span>
+│   ├── <span class="tok-numero">01</span>_limpiar.R
+│   ├── <span class="tok-numero">02</span>_consolidar.R
+│   └── <span class="tok-numero">03</span>_analisis.R
+├── output<span class="tok-operador">/</span>                    <span class="tok-comentario"># resultados (gráficos, tablas)</span>
+│   ├── graficos<span class="tok-operador">/</span>
+│   └── tablas<span class="tok-operador">/</span>
+├── docs<span class="tok-operador">/</span>                      <span class="tok-comentario"># documentos Quarto entregables</span>
+│   └── minuta<span class="tok-operador">-</span>asistencia.qmd
+└── traspaso<span class="tok-operador">/</span>                  <span class="tok-comentario"># documentación de sesiones</span>
+    └── traspaso<span class="tok-operador">-</span>cierre<span class="tok-operador">-</span>v01.md</code></pre>
+
+<div class="dato-clave"><strong>Tu convención mixta</strong>
+Carpetas raíz en inglés (<code>data/</code>, <code>R/</code>, <code>scripts/</code>, <code>output/</code>) por compatibilidad con tooling estándar. Subcarpetas de contenido en español sin tildes ni espacios (<code>traspaso/</code>, <code>graficos/</code>). Sin excepciones: tildes, ñ y espacios en paths causan bugs sutiles, especialmente al cruzar Windows/macOS/Linux.
+</div>
+
+<h3>2. here::here() — rutas portables</h3>
+
+<p>Nunca uses rutas absolutas (<code>"/Users/tomas/proyecto/data/..."</code>) ni <code>setwd()</code>. Usa <code>here::here()</code>, que construye rutas relativas a la raíz del proyecto sin importar dónde se ejecute el script.</p>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(here)
+
+<span class="tok-comentario"># Mal</span>
+<span class="tok-funcion">setwd</span>(<span class="tok-cadena">"/Users/tomas/proyecto/"</span>)
+asistencia <span class="tok-operador">&lt;-</span> <span class="tok-funcion">read_csv</span>(<span class="tok-cadena">"data/asistencia_2024.csv"</span>)
+
+<span class="tok-comentario"># Bien</span>
+asistencia <span class="tok-operador">&lt;-</span> <span class="tok-funcion">read_csv</span>(<span class="tok-funcion">here</span>(<span class="tok-cadena">"data"</span>, <span class="tok-cadena">"asistencia_2024.csv"</span>))
+
+<span class="tok-comentario"># El proyecto se reconoce por: archivo .here, .Rproj, .git, o renv/</span>
+<span class="tok-funcion">here</span>()           <span class="tok-comentario"># devuelve la raíz del proyecto</span></code></pre>
+
+<div class="aviso"><strong>Trampa en Quarto</strong>
+Cuando renderizas un .qmd que vive en una subcarpeta (ej. <code>docs/minuta.qmd</code>), el working directory del .qmd es <code>docs/</code>, no la raíz del proyecto. Si usas <code>here()</code> dentro del .qmd y la raíz del proyecto se reconoce correctamente, sigue funcionando. Si no, usa rutas relativas (<code>"../data/..."</code>) o configura <code>execute-dir: project</code> en el YAML.
+</div>
+
+<h3>3. renv — entorno aislado por proyecto</h3>
+
+<p>Sin renv, todos tus proyectos comparten la misma versión de los paquetes globales. Actualizar dplyr para uno puede romper otro. renv crea un library local por proyecto y registra las versiones exactas en <code>renv.lock</code>.</p>
+
+<pre><code class="r"><span class="tok-comentario"># Iniciar renv en un proyecto nuevo</span>
+renv<span class="tok-operador">::</span><span class="tok-funcion">init</span>()
+
+<span class="tok-comentario"># Instalar paquetes (van al library local del proyecto)</span>
+<span class="tok-funcion">install.packages</span>(<span class="tok-cadena">"dplyr"</span>)
+
+<span class="tok-comentario"># Guardar estado actual</span>
+renv<span class="tok-operador">::</span><span class="tok-funcion">snapshot</span>()
+
+<span class="tok-comentario"># Restaurar desde renv.lock (esencial al clonar un repo)</span>
+renv<span class="tok-operador">::</span><span class="tok-funcion">restore</span>()
+
+<span class="tok-comentario"># Ver estado</span>
+renv<span class="tok-operador">::</span><span class="tok-funcion">status</span>()
+
+<span class="tok-comentario"># Actualizar paquetes manteniendo renv.lock como referencia</span>
+renv<span class="tok-operador">::</span><span class="tok-funcion">update</span>()
+renv<span class="tok-operador">::</span><span class="tok-funcion">snapshot</span>()   <span class="tok-comentario"># confirmar tras actualizar</span></code></pre>
+
+<p>Workflow típico: instalas paquetes mientras desarrollas, ejecutas <code>snapshot()</code> antes de hacer commit, y cualquiera que clone tu repo ejecuta <code>restore()</code> para tener exactamente las mismas versiones.</p>
+
+<h3>4. .Rprofile — configuración por proyecto</h3>
+
+<p>Este archivo se ejecuta automáticamente al abrir el proyecto. Útil para opciones que necesitas en cada sesión.</p>
+
+<pre><code class="r"><span class="tok-comentario"># .Rprofile típico</span>
+<span class="tok-funcion">options</span>(
+  scipen <span class="tok-operador">=</span> <span class="tok-numero">999</span>,                       <span class="tok-comentario"># evita notación científica</span>
+  digits <span class="tok-operador">=</span> <span class="tok-numero">4</span>,                         <span class="tok-comentario"># decimales por defecto</span>
+  encoding <span class="tok-operador">=</span> <span class="tok-cadena">"UTF-8"</span>,
+  repos <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(CRAN <span class="tok-operador">=</span> <span class="tok-cadena">"https://cloud.r-project.org"</span>)
+)
+
+<span class="tok-comentario"># Mensaje al iniciar</span>
+<span class="tok-palabra">if</span> (<span class="tok-funcion">interactive</span>()) {
+  <span class="tok-funcion">cat</span>(<span class="tok-funcion">sprintf</span>(
+    <span class="tok-cadena">"Proyecto: %s\nFecha: %s\n"</span>,
+    <span class="tok-funcion">basename</span>(<span class="tok-funcion">getwd</span>()),
+    <span class="tok-funcion">format</span>(<span class="tok-funcion">Sys.Date</span>(), <span class="tok-cadena">"%d/%m/%Y"</span>)
+  ))
+}
+
+<span class="tok-comentario"># Auto-cargar paquetes que SIEMPRE usas (con cuidado)</span>
+<span class="tok-palabra">if</span> (<span class="tok-funcion">interactive</span>()) {
+  <span class="tok-funcion">suppressMessages</span>({
+    <span class="tok-funcion">library</span>(here)
+    <span class="tok-funcion">library</span>(dplyr)
+  })
+}</code></pre>
+
+<div class="aviso"><strong>Diferencia con ~/.Rprofile</strong>
+El que está en tu home (<code>~/.Rprofile</code>) se aplica a TODAS las sesiones R. El que está en la raíz del proyecto (<code>.Rprofile</code>) solo a ese proyecto. Si ambos existen, el del proyecto sobrescribe al global. Pon opciones globales (como tu nombre/email, repos por defecto) en <code>~/.Rprofile</code> y opciones específicas del proyecto en el local.
+</div>
+
+<h3>5. .gitignore para proyectos R</h3>
+
+<pre><code class="r"><span class="tok-comentario"># .gitignore mínimo para proyectos R</span>
+
+<span class="tok-comentario"># Sesión R</span>
+.Rhistory
+.RData
+.Rapp.history
+.Ruserdata
+
+<span class="tok-comentario"># Output (se regenera, no se versiona)</span>
+output<span class="tok-operador">/</span>
+<span class="tok-operador">*</span>.html
+<span class="tok-operador">*</span>.docx
+<span class="tok-operador">*</span>.pdf
+
+<span class="tok-comentario"># Datos pesados (pero versiona los pequeños de referencia)</span>
+data<span class="tok-operador">/</span>raw<span class="tok-operador">/</span>large_files<span class="tok-operador">/</span>
+
+<span class="tok-comentario"># renv: ignora la library local, conserva renv.lock</span>
+renv<span class="tok-operador">/</span>library<span class="tok-operador">/</span>
+renv<span class="tok-operador">/</span>local<span class="tok-operador">/</span>
+renv<span class="tok-operador">/</span>staging<span class="tok-operador">/</span>
+renv<span class="tok-operador">/</span>python<span class="tok-operador">/</span>
+renv<span class="tok-operador">/</span>sandbox<span class="tok-operador">/</span>
+
+<span class="tok-comentario"># Sistema operativo</span>
+.DS_Store
+Thumbs.db
+
+<span class="tok-comentario"># Editor</span>
+.vscode<span class="tok-operador">/</span>
+<span class="tok-operador">*</span>.swp</code></pre>
+
+<div class="aviso"><strong>Datos sensibles</strong>
+Datos identificables de estudiantes <strong>nunca</strong> se versionan en Git, ni siquiera en repositorios privados. Ignora la carpeta <code>data/</code> entera y mantén un README explicando dónde están y cómo obtenerlos. Si necesitas versionar muestras, usa datos sintéticos generados con <code>charlatan</code> o anonimizados con hash.
+</div>
+
+<h3>6. Plantilla automatizada</h3>
+
+<p>Crea una función que inicialice un proyecto con tu estructura estándar. La guardas en <code>~/.Rprofile</code> y queda disponible en cualquier sesión.</p>
+
+<pre><code class="r">iniciar_proyecto <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(ruta) {
+  <span class="tok-palabra">if</span> (<span class="tok-funcion">dir.exists</span>(ruta)) {
+    <span class="tok-funcion">stop</span>(<span class="tok-cadena">"Ya existe un directorio en: "</span>, ruta, call. <span class="tok-operador">=</span> <span class="tok-palabra">FALSE</span>)
+  }
+
+  <span class="tok-funcion">dir.create</span>(ruta, recursive <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+
+  carpetas <span class="tok-operador">&lt;-</span> <span class="tok-funcion">c</span>(
+    <span class="tok-cadena">"R"</span>, <span class="tok-cadena">"data"</span>, <span class="tok-cadena">"scripts"</span>, <span class="tok-cadena">"output/graficos"</span>, <span class="tok-cadena">"output/tablas"</span>,
+    <span class="tok-cadena">"docs"</span>, <span class="tok-cadena">"traspaso"</span>
+  )
+  <span class="tok-palabra">for</span> (c <span class="tok-palabra">in</span> carpetas) {
+    <span class="tok-funcion">dir.create</span>(<span class="tok-funcion">file.path</span>(ruta, c), recursive <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+  }
+
+  <span class="tok-comentario"># README</span>
+  <span class="tok-funcion">writeLines</span>(
+    <span class="tok-funcion">c</span>(<span class="tok-funcion">paste0</span>(<span class="tok-cadena">"# "</span>, <span class="tok-funcion">basename</span>(ruta)),
+      <span class="tok-cadena">""</span>,
+      <span class="tok-cadena">"## Descripción"</span>,
+      <span class="tok-cadena">""</span>,
+      <span class="tok-cadena">"## Cómo correr"</span>,
+      <span class="tok-cadena">""</span>,
+      <span class="tok-cadena">"```r"</span>,
+      <span class="tok-cadena">"renv::restore()"</span>,
+      <span class="tok-cadena">"source('scripts/01_limpiar.R')"</span>,
+      <span class="tok-cadena">"```"</span>),
+    <span class="tok-funcion">file.path</span>(ruta, <span class="tok-cadena">"README.md"</span>)
+  )
+
+  <span class="tok-comentario"># .gitignore base</span>
+  <span class="tok-funcion">writeLines</span>(
+    <span class="tok-funcion">c</span>(<span class="tok-cadena">".Rhistory"</span>, <span class="tok-cadena">".RData"</span>, <span class="tok-cadena">".DS_Store"</span>,
+      <span class="tok-cadena">"output/"</span>, <span class="tok-cadena">"renv/library/"</span>, <span class="tok-cadena">"renv/local/"</span>, <span class="tok-cadena">"renv/staging/"</span>,
+      <span class="tok-cadena">"*.html"</span>, <span class="tok-cadena">"*.docx"</span>),
+    <span class="tok-funcion">file.path</span>(ruta, <span class="tok-cadena">".gitignore"</span>)
+  )
+
+  <span class="tok-comentario"># Archivo .here para anclar el proyecto</span>
+  <span class="tok-funcion">file.create</span>(<span class="tok-funcion">file.path</span>(ruta, <span class="tok-cadena">".here"</span>))
+
+  <span class="tok-funcion">message</span>(<span class="tok-cadena">"Proyecto creado en: "</span>, ruta)
+  <span class="tok-funcion">message</span>(<span class="tok-cadena">"Próximos pasos:"</span>)
+  <span class="tok-funcion">message</span>(<span class="tok-cadena">"  1. setwd('"</span>, ruta, <span class="tok-cadena">"')"</span>)
+  <span class="tok-funcion">message</span>(<span class="tok-cadena">"  2. renv::init()"</span>)
+  <span class="tok-funcion">message</span>(<span class="tok-cadena">"  3. git init (desde terminal)"</span>)
+}</code></pre>
+
+<h3>7. Documentar el proyecto: README mínimo</h3>
+
+<p>El README es lo primero que ve cualquiera (incluido tú en 6 meses). Cuatro secciones bastan:</p>
+
+<pre><code class="r"><span class="tok-comentario"># mi-proyecto</span>
+
+<span class="tok-comentario">## Descripción</span>
+Análisis de tasa de asistencia por escuela en SLEP Costa Central,
+años <span class="tok-numero">2023</span><span class="tok-operador">-</span><span class="tok-numero">2025.</span> Genera la minuta mensual de asistencia.
+
+<span class="tok-comentario">## Datos</span>
+<span class="tok-operador">-</span> <span class="tok-palabra">`data/asistencia_2024.csv`</span>: registros diarios extraídos de SIGE.
+<span class="tok-operador">-</span> <span class="tok-palabra">`data/escuelas.csv`</span>: catálogo de <span class="tok-numero">73</span> escuelas con metadata.
+
+Datos sensibles no se versionan. Solicitar a [contacto].
+
+<span class="tok-comentario">## Cómo correr</span>
+<span class="tok-palabra">``</span><span class="tok-palabra">`r
+renv::restore()
+source(here::here("scripts", "01_limpiar.R"))
+source(here::here("scripts", "02_consolidar.R"))
+quarto::quarto_render(here::here("docs", "minuta-asistencia.qmd"))
+`</span><span class="tok-palabra">``</span>
+
+<span class="tok-comentario">## Salidas</span>
+<span class="tok-operador">-</span> <span class="tok-palabra">`output/tablas/`</span>: Excel y CSV con resúmenes.
+<span class="tok-operador">-</span> <span class="tok-palabra">`docs/minuta-asistencia.docx`</span>: documento final.</code></pre>
+
+<h2>Ejercicios resueltos</h2>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 1</h4>
+  <p>Estás abriendo un proyecto que un colega te pasó. ¿Cuáles son los primeros tres comandos que ejecutas?</p>
+  <details><summary></summary>
+    <pre><code class="r"><span class="tok-comentario"># 1. Verificar que estás en el directorio correcto</span>
+here<span class="tok-operador">::</span><span class="tok-funcion">here</span>()
+<span class="tok-funcion">list.files</span>()
+
+<span class="tok-comentario"># 2. Restaurar entorno de paquetes</span>
+renv<span class="tok-operador">::</span><span class="tok-funcion">restore</span>()
+
+<span class="tok-comentario"># 3. Ver qué scripts existen y leer el README</span>
+<span class="tok-funcion">readLines</span>(<span class="tok-cadena">"README.md"</span>)
+<span class="tok-funcion">list.files</span>(<span class="tok-cadena">"scripts"</span>)</code></pre>
+    <p>Si <code>here()</code> apunta a otra parte, el proyecto no está bien anclado. Crea un archivo <code>.here</code> en la raíz con <code>file.create(".here")</code>. Si <code>renv::restore()</code> falla porque <code>renv.lock</code> no existe, el proyecto no usaba renv — ejecuta <code>renv::init()</code> para crear uno desde el estado actual.</p>
+  </details>
+</div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 2</h4>
+  <p>Tienes un script con rutas absolutas. Refactorízalo para que funcione en cualquier máquina.</p>
+  <pre><code class="r"><span class="tok-funcion">setwd</span>(<span class="tok-cadena">"/Users/tomas/proyecto-asistencia"</span>)
+asistencia <span class="tok-operador">&lt;-</span> <span class="tok-funcion">read_csv</span>(<span class="tok-cadena">"/Users/tomas/proyecto-asistencia/data/asistencia.csv"</span>)
+escuelas <span class="tok-operador">&lt;-</span> <span class="tok-funcion">read_csv</span>(<span class="tok-cadena">"/Users/tomas/proyecto-asistencia/data/escuelas.csv"</span>)
+<span class="tok-funcion">ggsave</span>(<span class="tok-cadena">"/Users/tomas/proyecto-asistencia/output/graficos/tasa.svg"</span>, g)</code></pre>
+  <details><summary></summary>
+    <pre><code class="r"><span class="tok-funcion">library</span>(here)
+
+asistencia <span class="tok-operador">&lt;-</span> <span class="tok-funcion">read_csv</span>(<span class="tok-funcion">here</span>(<span class="tok-cadena">"data"</span>, <span class="tok-cadena">"asistencia.csv"</span>))
+escuelas   <span class="tok-operador">&lt;-</span> <span class="tok-funcion">read_csv</span>(<span class="tok-funcion">here</span>(<span class="tok-cadena">"data"</span>, <span class="tok-cadena">"escuelas.csv"</span>))
+<span class="tok-funcion">ggsave</span>(<span class="tok-funcion">here</span>(<span class="tok-cadena">"output"</span>, <span class="tok-cadena">"graficos"</span>, <span class="tok-cadena">"tasa.svg"</span>), g)</code></pre>
+    <p>Eliminé <code>setwd()</code> y reemplacé todas las rutas absolutas por <code>here()</code>. Este script ahora funciona desde cualquier máquina mientras el proyecto se abra como tal (con <code>.Rproj</code>, <code>.here</code> o <code>renv.lock</code> en la raíz).</p>
+  </details>
+</div>
+
+<h2>Ejercicios propuestos</h2>
+
+<ol>
+  <li>Toma un script tuyo actual que use rutas absolutas o <code>setwd()</code>. Refactorízalo para usar <code>here::here()</code>. Mueve el proyecto a otra ubicación y confirma que sigue funcionando.</li>
+  <li>Crea un proyecto vacío y configúralo con renv. Instala tres paquetes y haz snapshot. Borra <code>renv/</code> y restaura desde <code>renv.lock</code> para verificar que funciona el ciclo completo.</li>
+  <li>Escribe tu propia plantilla de <code>.Rprofile</code> con las opciones que quieres por defecto. Pruébala en un proyecto nuevo.</li>
+  <li>Diseña la estructura de carpetas para uno de tus proyectos reales (asistencia, SIMCE o cohorte). Dibújala en un .md y compárala con la canónica de este módulo.</li>
+  <li>Implementa <code>iniciar_proyecto()</code> en tu <code>~/.Rprofile</code>. Pruébala creando un proyecto de prueba y revisa que todos los archivos se crearon correctamente.</li>
+  <li>Investiga la diferencia entre <code>renv::snapshot(type = "all")</code>, <code>"implicit"</code> y <code>"explicit"</code>. ¿Cuál usarías por defecto y por qué?</li>
+</ol>
+
+<h2>Cierre</h2>
+
+<p>Un proyecto bien estructurado se nota cuando lo abres desde otra máquina (o desde la tuya en 6 meses) y todo funciona con tres comandos: <code>renv::restore()</code>, <code>source(scripts...)</code>, <code>quarto_render()</code>. Si tu proyecto necesita más explicación que esa, falta convención o falta README. El módulo está cumplido cuando crear un proyecto desde cero te toma menos que servirte un café.</p>
+
+<nav class="nav-modulo">
+  <a href="07-tidyr-limpieza.html" class="anterior">
+    <span class="etiqueta">Anterior</span>
+    Módulo 7 · tidyr y limpieza
+  </a>
+  <a href="09-funciones-propias.html" class="siguiente">
+    <span class="etiqueta">Siguiente</span>
+    Módulo 9 · Funciones propias y modularización
+  </a>
+</nav>
+
+</main>
+</body>
+</html>

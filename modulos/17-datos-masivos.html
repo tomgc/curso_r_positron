@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Módulo 17 · Datos masivos — Curso de R y Positron</title>
+<link rel="stylesheet" href="../assets/estilos.css">
+</head>
+<body>
+<main class="contenedor">
+
+<a href="../index.html" class="volver">Volver al índice</a>
+
+<div class="modulo-meta">
+  Módulo 17 <span class="tipo opcional">Opcional</span>
+</div>
+<h1>Datos masivos y eficiencia</h1>
+
+<div class="ficha">
+  <dl>
+    <dt>Objetivo</dt><dd>Procesar millones de filas sin colapsar memoria, identificando cuellos de botella.</dd>
+    <dt>Duración</dt><dd>5 h</dd>
+    <dt>Prerrequisitos</dt><dd>Módulo 6.</dd>
+    <dt>Criterio de dominio</dt><dd>Procesar el histórico 2016–2025 con benchmark antes/después de optimizar.</dd>
+    <dt>Anclaje real</dt><dd>Consolidación histórica de asistencia 2016–2025 (millones de filas).</dd>
+  </dl>
+</div>
+
+<h2>Introducción</h2>
+
+<p>Este módulo es opcional: actívalo cuando tengas un proyecto donde el tiempo de procesamiento sea un problema real. Mientras tus datasets quepan cómodamente en memoria y procesarlos tome menos de un minuto, dplyr estándar es suficiente.</p>
+
+<p>Cuando los volúmenes crecen (varios millones de filas, consolidaciones multi-año), tres herramientas extienden tu repertorio: <code>dtplyr</code> traduce sintaxis dplyr a data.table sin cambiar tu código; <code>arrow</code> trabaja sobre archivos Parquet que pueden ser más grandes que RAM; y <code>profvis</code> identifica dónde se va el tiempo.</p>
+
+<h2>Contenido</h2>
+
+<h3>1. Cuándo preocuparse por eficiencia</h3>
+
+<p>Tres señales claras:</p>
+
+<ul>
+  <li>El script tarda más de 2 minutos en correr y lo ejecutas con frecuencia.</li>
+  <li>R te avisa que se quedó sin memoria (mensaje "cannot allocate vector").</li>
+  <li>El archivo de entrada pesa más de 1 GB y abrirlo con <code>read_csv()</code> es impracticable.</li>
+</ul>
+
+<p>Si nada de eso pasa, optimizar es perder el tiempo. Profvis primero, optimiza solo lo que profvis identifique como cuello.</p>
+
+<h3>2. profvis: identificar cuellos</h3>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(profvis)
+
+<span class="tok-funcion">profvis</span>({
+  asistencia <span class="tok-operador">&lt;-</span> readr<span class="tok-operador">::</span><span class="tok-funcion">read_csv</span>(here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"data"</span>, <span class="tok-cadena">"asistencia_2016_2025.csv"</span>))
+
+  resumen <span class="tok-operador">&lt;-</span> asistencia <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">filter</span>(estado <span class="tok-operador">%in%</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"P"</span>, <span class="tok-cadena">"A"</span>)) <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">mutate</span>(asistio <span class="tok-operador">=</span> <span class="tok-funcion">as.integer</span>(estado <span class="tok-operador">==</span> <span class="tok-cadena">"P"</span>)) <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">summarise</span>(tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio), .by <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(rbd, anio))
+})</code></pre>
+
+<p>profvis abre una visualización en el panel derecho de Positron con tiempo gastado por función. Lo que veas dominando el tiempo es el candidato a optimizar; lo que sea trivial déjalo en paz.</p>
+
+<h3>3. data.table vía dtplyr</h3>
+
+<p><code>data.table</code> es 5–50× más rápido que dplyr en operaciones grandes. <code>dtplyr</code> te permite escribir código dplyr que internamente usa data.table.</p>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(dtplyr)
+<span class="tok-funcion">library</span>(data.table)
+
+<span class="tok-comentario"># Convertir tibble a lazy dt</span>
+asistencia_lazy <span class="tok-operador">&lt;-</span> <span class="tok-funcion">lazy_dt</span>(asistencia)
+
+<span class="tok-comentario"># Mismo código dplyr, ejecución por data.table</span>
+resumen <span class="tok-operador">&lt;-</span> asistencia_lazy <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(estado <span class="tok-operador">%in%</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"P"</span>, <span class="tok-cadena">"A"</span>)) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(asistio <span class="tok-operador">=</span> <span class="tok-funcion">as.integer</span>(estado <span class="tok-operador">==</span> <span class="tok-cadena">"P"</span>)) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio), .by <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(rbd, anio)) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">as_tibble</span>()   <span class="tok-comentario"># materializa de vuelta a tibble</span>
+
+<span class="tok-comentario"># Ver el código data.table que generó (para auditoría)</span>
+asistencia_lazy <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(estado <span class="tok-operador">==</span> <span class="tok-cadena">"P"</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">show_query</span>()</code></pre>
+
+<h3>4. Lectura eficiente con arrow</h3>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(arrow)
+
+<span class="tok-comentario"># Leer un Parquet grande sin cargarlo todo a RAM</span>
+asistencia <span class="tok-operador">&lt;-</span> <span class="tok-funcion">open_dataset</span>(here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"data"</span>, <span class="tok-cadena">"asistencia.parquet"</span>))
+
+<span class="tok-comentario"># Operaciones dplyr se ejecutan lazy</span>
+resumen <span class="tok-operador">&lt;-</span> asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(anio <span class="tok-operador">==</span> <span class="tok-numero">2024</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">group_by</span>(rbd) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">collect</span>()   <span class="tok-comentario"># materializa el resultado</span>
+
+<span class="tok-comentario"># Convertir CSV a Parquet (formato columnar, mucho más rápido de leer)</span>
+arrow<span class="tok-operador">::</span><span class="tok-funcion">write_parquet</span>(
+  readr<span class="tok-operador">::</span><span class="tok-funcion">read_csv</span>(here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"data"</span>, <span class="tok-cadena">"asistencia.csv"</span>)),
+  here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"data"</span>, <span class="tok-cadena">"asistencia.parquet"</span>)
+)</code></pre>
+
+<h3>5. Lectura por chunks</h3>
+
+<pre><code class="r"><span class="tok-comentario"># readr permite leer un CSV grande en pedazos</span>
+readr<span class="tok-operador">::</span><span class="tok-funcion">read_csv_chunked</span>(
+  here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"data"</span>, <span class="tok-cadena">"asistencia_grande.csv"</span>),
+  callback <span class="tok-operador">=</span> <span class="tok-palabra">function</span>(df, pos) {
+    <span class="tok-comentario"># Procesa cada chunk y guarda</span>
+    df <span class="tok-pipe">|&gt;</span>
+      <span class="tok-funcion">filter</span>(anio <span class="tok-operador">==</span> <span class="tok-numero">2024</span>) <span class="tok-pipe">|&gt;</span>
+      readr<span class="tok-operador">::</span><span class="tok-funcion">write_csv</span>(here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"output"</span>, <span class="tok-cadena">"filtrado.csv"</span>), append <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+  },
+  chunk_size <span class="tok-operador">=</span> <span class="tok-numero">100000</span>
+)</code></pre>
+
+<h3>6. Optimizaciones de bajo costo</h3>
+
+<table>
+<thead><tr><th>Antes</th><th>Después</th><th>Por qué</th></tr></thead>
+<tbody>
+<tr><td><code>rbind()</code> en loop</td><td><code>map_dfr()</code> / <code>list_rbind()</code></td><td>Evita O(n²) por recrear el data.frame</td></tr>
+<tr><td><code>read.csv()</code></td><td><code>readr::read_csv()</code> o <code>data.table::fread()</code></td><td>5–10× más rápido</td></tr>
+<tr><td>Joins con character keys</td><td>Joins con integer keys</td><td>Hash de integer es trivial vs string</td></tr>
+<tr><td><code>filter()</code> al final</td><td><code>filter()</code> al inicio del pipeline</td><td>Reduce filas antes de operaciones costosas</td></tr>
+<tr><td>Crear columnas innecesarias</td><td><code>select()</code> antes</td><td>Menos columnas → menos memoria</td></tr>
+</tbody>
+</table>
+
+<h3>7. Benchmarking</h3>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(bench)
+
+resultado <span class="tok-operador">&lt;-</span> bench<span class="tok-operador">::</span><span class="tok-funcion">mark</span>(
+  dplyr     <span class="tok-operador">=</span> asistencia <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">filter</span>(anio <span class="tok-operador">==</span> <span class="tok-numero">2024</span>) <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">summarise</span>(tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio), .by <span class="tok-operador">=</span> rbd),
+  dtplyr    <span class="tok-operador">=</span> asistencia <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">lazy_dt</span>() <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">filter</span>(anio <span class="tok-operador">==</span> <span class="tok-numero">2024</span>) <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">summarise</span>(tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio), .by <span class="tok-operador">=</span> rbd) <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">as_tibble</span>(),
+  iterations <span class="tok-operador">=</span> <span class="tok-numero">5</span>
+)
+
+resultado    <span class="tok-comentario"># tibble con tiempos, asignación de memoria, etc.</span>
+<span class="tok-funcion">plot</span>(resultado)</code></pre>
+
+<h2>Ejercicios resueltos</h2>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 1</h4>
+  <p>Tienes un pipeline lento. Identifica el cuello con profvis y optimiza solo eso.</p>
+  <details><summary></summary>
+    <pre><code class="r"><span class="tok-funcion">profvis</span>({
+  datos <span class="tok-operador">&lt;-</span> readr<span class="tok-operador">::</span><span class="tok-funcion">read_csv</span>(here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"data"</span>, <span class="tok-cadena">"grande.csv"</span>))
+  resultado <span class="tok-operador">&lt;-</span> datos <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">mutate</span>(...) <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">summarise</span>(...)
+})
+<span class="tok-comentario"># Panel derecho muestra: 80% del tiempo en read_csv</span>
+
+<span class="tok-comentario"># Optimización: convertir a Parquet una vez</span>
+arrow<span class="tok-operador">::</span><span class="tok-funcion">write_parquet</span>(datos, here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"data"</span>, <span class="tok-cadena">"grande.parquet"</span>))
+
+<span class="tok-comentario"># Nuevo pipeline:</span>
+datos <span class="tok-operador">&lt;-</span> arrow<span class="tok-operador">::</span><span class="tok-funcion">read_parquet</span>(here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"data"</span>, <span class="tok-cadena">"grande.parquet"</span>))
+<span class="tok-comentario"># Lectura: 80% menos tiempo. Resto del pipeline sin cambios.</span></code></pre>
+  </details>
+</div>
+
+<h2>Ejercicios propuestos</h2>
+
+<ol>
+  <li>Toma uno de tus scripts más lentos y ejecútalo dentro de <code>profvis({})</code>. Identifica las 3 operaciones que consumen más tiempo.</li>
+  <li>Convierte un CSV grande tuyo a Parquet con arrow. Compara tiempos de lectura.</li>
+  <li>Convierte un pipeline dplyr a dtplyr y mide la diferencia con bench::mark.</li>
+  <li>Investiga <code>data.table::fread()</code> como alternativa a <code>read_csv</code>. ¿Cuándo conviene cada uno?</li>
+  <li>Toma una consolidación de Excels mensuales y prueba lectura paralela con <code>furrr::future_map_dfr()</code>.</li>
+  <li>Compara tres formatos de almacenamiento (CSV, Parquet, fst) para el mismo dataset en tiempo de lectura, escritura y peso del archivo.</li>
+</ol>
+
+<h2>Cierre</h2>
+
+<p>Optimizar es un gasto: tiempo dedicado a hacer rápido lo que ya funciona en vez de avanzar en lo que falta. Por eso este módulo es opcional. Cuando lo necesites, los pasos son siempre los mismos: profvis para identificar, dtplyr o arrow para escalar, bench para validar la mejora.</p>
+
+<nav class="nav-modulo">
+  <a href="16-estadistica-base.html" class="anterior">
+    <span class="etiqueta">Anterior</span>
+    Módulo 16 · Estadística base
+  </a>
+  <a href="18-modelos-mixtos.html" class="siguiente">
+    <span class="etiqueta">Siguiente</span>
+    Módulo 18 · Modelos mixtos
+  </a>
+</nav>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Módulo 2 · R base: objetos y tipos — Curso de R y Positron</title>
+<link rel="stylesheet" href="../assets/estilos.css">
+</head>
+<body>
+<main class="contenedor">
+
+<a href="../index.html" class="volver">Volver al índice</a>
+
+<div class="modulo-meta">
+  Módulo 2 <span class="tipo">Fundamental</span>
+</div>
+<h1>R base: objetos y tipos</h1>
+
+<div class="ficha">
+  <dl>
+    <dt>Objetivo</dt><dd>Distinguir y manipular las estructuras de datos fundamentales de R.</dd>
+    <dt>Duración</dt><dd>6 h</dd>
+    <dt>Prerrequisitos</dt><dd>Módulo 1.</dd>
+    <dt>Criterio de dominio</dt><dd>Describir un objeto desconocido usando str(), class() y attributes() sin documentación previa.</dd>
+    <dt>Anclaje real</dt><dd>Inspección de salidas de read_excel() con datos de asistencia.</dd>
+  </dl>
+</div>
+
+<h2>Introducción</h2>
+
+<p>Este módulo es el cimiento de todo lo que sigue. Si no entiendes qué <em>es</em> un tibble por debajo, no podrás explicar por qué un <code>mutate()</code> a veces te devuelve una columna lista en lugar de una columna vector, ni por qué <code>df$x</code> y <code>df[, "x"]</code> a veces dan resultados distintos.</p>
+
+<p>La idea fuerza: todo en R es un objeto, y todo objeto tiene un <strong>tipo</strong> (qué guarda) y una <strong>clase</strong> (cómo se comporta). Los dos no siempre coinciden. Aprender a interrogar esto con <code>str()</code> es la habilidad central del módulo.</p>
+
+<h2>Contenido</h2>
+
+<h3>1. Vectores: la unidad fundamental</h3>
+
+<p>En R no existe el "escalar". Lo que llamarías un número (<code>3</code>) es en realidad un vector de longitud 1. Esto explica por qué <code>1:10 + 100</code> funciona sin ciclos: R aplica la operación elemento por elemento (vectorización, módulo 4).</p>
+
+<p>Hay seis tipos atómicos de vectores. Los cuatro que verás siempre:</p>
+
+<pre><code class="r">x_log <span class="tok-operador">&lt;-</span> <span class="tok-funcion">c</span>(<span class="tok-palabra">TRUE</span>, <span class="tok-palabra">FALSE</span>, <span class="tok-palabra">TRUE</span>)                <span class="tok-comentario"># logical</span>
+x_int <span class="tok-operador">&lt;-</span> <span class="tok-funcion">c</span>(<span class="tok-numero">1L</span>, <span class="tok-numero">2L</span>, <span class="tok-numero">3L</span>)                       <span class="tok-comentario"># integer</span>
+x_num <span class="tok-operador">&lt;-</span> <span class="tok-funcion">c</span>(<span class="tok-numero">1.5</span>, <span class="tok-numero">2.7</span>, <span class="tok-numero">3.1</span>)                    <span class="tok-comentario"># double (numeric)</span>
+x_chr <span class="tok-operador">&lt;-</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"Viña"</span>, <span class="tok-cadena">"Concón"</span>, <span class="tok-cadena">"Quintero"</span>)     <span class="tok-comentario"># character</span>
+
+<span class="tok-funcion">typeof</span>(x_log)   <span class="tok-comentario"># "logical"</span>
+<span class="tok-funcion">typeof</span>(x_int)   <span class="tok-comentario"># "integer"</span>
+<span class="tok-funcion">typeof</span>(x_num)   <span class="tok-comentario"># "double"</span>
+<span class="tok-funcion">typeof</span>(x_chr)   <span class="tok-comentario"># "character"</span>
+
+<span class="tok-funcion">length</span>(x_chr)   <span class="tok-comentario"># 3</span></code></pre>
+
+<p>El sufijo <code>L</code> fuerza tipo integer. Sin él, R guarda los números como double aunque sean enteros: <code>c(1, 2, 3)</code> es double, <code>c(1L, 2L, 3L)</code> es integer. La diferencia importa cuando ocupas memoria con vectores grandes (integer pesa la mitad que double) o cuando trabajas con joins (un join entre integer y double a veces falla por precisión flotante).</p>
+
+<div class="aviso"><strong>Coerción silenciosa</strong>
+Si combinas tipos en un vector, R los unifica al tipo "más permisivo" según una jerarquía: logical → integer → double → character. <code>c(TRUE, 1, "a")</code> termina siendo character. Esto causa bugs sutiles al leer CSVs con columnas mixtas: un solo valor "N/A" en una columna numérica convierte toda la columna a character sin advertir.
+</div>
+
+<h3>2. Listas: contenedores heterogéneos</h3>
+
+<p>Una lista puede contener cualquier cosa: vectores de distintos tipos, otras listas, funciones, modelos enteros. Es la estructura base para todo lo que no es estrictamente tabular.</p>
+
+<pre><code class="r">escuela <span class="tok-operador">&lt;-</span> <span class="tok-funcion">list</span>(
+  rbd       <span class="tok-operador">=</span> <span class="tok-numero">1234</span>,
+  nombre    <span class="tok-operador">=</span> <span class="tok-cadena">"Escuela Costa Central"</span>,
+  matricula <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">120</span>, <span class="tok-numero">135</span>, <span class="tok-numero">142</span>),
+  director  <span class="tok-operador">=</span> <span class="tok-funcion">list</span>(nombre <span class="tok-operador">=</span> <span class="tok-cadena">"M. Pérez"</span>, años_cargo <span class="tok-operador">=</span> <span class="tok-numero">8</span>)
+)
+
+escuela$nombre                <span class="tok-comentario"># "Escuela Costa Central"</span>
+escuela$director$años_cargo   <span class="tok-comentario"># 8</span>
+escuela[[<span class="tok-cadena">"matricula"</span>]]        <span class="tok-comentario"># c(120, 135, 142)</span>
+
+<span class="tok-funcion">length</span>(escuela)               <span class="tok-comentario"># 4 (cuenta solo elementos top-level)</span></code></pre>
+
+<p>Las listas son ubicuas en R porque casi cualquier salida no trivial es una lista. <code>lm()</code> devuelve una lista. <code>read_excel()</code> devuelve una lista (un tibble es lista). <code>summary()</code> devuelve listas. Cuando inspeccionas un objeto desconocido y <code>typeof()</code> dice "list", ya sabes mucho.</p>
+
+<div class="dato-clave"><strong>Por qué importa</strong>
+Un data.frame <strong>es</strong> una lista. Cada columna es un elemento de la lista. Por eso <code>df$col</code> funciona idéntico a <code>lista$elem</code>. Cuando entiendes esto, la mayoría de los misterios de R base desaparecen.
+</div>
+
+<h3>3. data.frame y tibble</h3>
+
+<p>Un <code>data.frame</code> es una lista de vectores donde todos tienen la misma longitud. Es la representación tabular básica. Un <code>tibble</code> (del tidyverse) es un data.frame con tres mejoras: imprime mejor, nunca convierte strings a factor automáticamente, y es estricto con subsetting.</p>
+
+<pre><code class="r"><span class="tok-comentario"># data.frame base</span>
+df <span class="tok-operador">&lt;-</span> <span class="tok-funcion">data.frame</span>(
+  rbd <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">1234</span>, <span class="tok-numero">5678</span>, <span class="tok-numero">9012</span>),
+  nombre <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"A"</span>, <span class="tok-cadena">"B"</span>, <span class="tok-cadena">"C"</span>),
+  matricula <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">120</span>, <span class="tok-numero">240</span>, <span class="tok-numero">90</span>)
+)
+<span class="tok-funcion">class</span>(df)            <span class="tok-comentario"># "data.frame"</span>
+
+<span class="tok-comentario"># tibble</span>
+<span class="tok-funcion">library</span>(tibble)
+tb <span class="tok-operador">&lt;-</span> <span class="tok-funcion">tibble</span>(
+  rbd <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">1234</span>, <span class="tok-numero">5678</span>, <span class="tok-numero">9012</span>),
+  nombre <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"A"</span>, <span class="tok-cadena">"B"</span>, <span class="tok-cadena">"C"</span>),
+  matricula <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">120</span>, <span class="tok-numero">240</span>, <span class="tok-numero">90</span>)
+)
+<span class="tok-funcion">class</span>(tb)            <span class="tok-comentario"># c("tbl_df", "tbl", "data.frame")</span></code></pre>
+
+<p>El vector de clases del tibble es una pista crítica: un tibble <em>también es</em> un data.frame. Hereda. Por eso funciones que esperan data.frame trabajan sobre tibbles sin problema. Por convención de este curso, todos los datasets serán tibbles.</p>
+
+<p>Diferencias prácticas que vas a notar:</p>
+
+<table>
+<thead><tr><th>Aspecto</th><th>data.frame</th><th>tibble</th></tr></thead>
+<tbody>
+<tr><td>Impresión en consola</td><td>Vuelca todo</td><td>10 filas, columnas que caben en ancho de consola</td></tr>
+<tr><td><code>df[, "col"]</code> con 1 columna</td><td>Devuelve vector</td><td>Devuelve tibble</td></tr>
+<tr><td>Strings al crear</td><td>Antes los convertía a factor</td><td>Nunca lo hace</td></tr>
+<tr><td>Coincidencia parcial de <code>$</code></td><td><code>df$mat</code> resuelve a <code>matricula</code></td><td>Devuelve NULL con advertencia</td></tr>
+</tbody>
+</table>
+
+<h3>4. NA, NULL y el vacío</h3>
+
+<p>Tres formas de "vacío" en R que no son intercambiables:</p>
+
+<table>
+<thead><tr><th>Valor</th><th>Significado</th><th>Cuándo aparece</th></tr></thead>
+<tbody>
+<tr><td><code>NA</code></td><td>Dato faltante. Tiene tipo (NA_integer_, NA_character_, etc.)</td><td>Al leer datos incompletos, en joins sin match</td></tr>
+<tr><td><code>NULL</code></td><td>Ausencia total. No es un valor, es la nada.</td><td>Elementos no existentes en listas, parámetros opcionales no pasados</td></tr>
+<tr><td><code>NaN</code></td><td>Not a Number. Solo aplica a doubles.</td><td>0/0, log(-1), operaciones inválidas</td></tr>
+</tbody>
+</table>
+
+<pre><code class="r">x <span class="tok-operador">&lt;-</span> <span class="tok-funcion">c</span>(<span class="tok-numero">1</span>, <span class="tok-palabra">NA</span>, <span class="tok-numero">3</span>)
+<span class="tok-funcion">mean</span>(x)               <span class="tok-comentario"># NA — un NA contamina la operación</span>
+<span class="tok-funcion">mean</span>(x, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>) <span class="tok-comentario"># 2</span>
+
+<span class="tok-funcion">length</span>(<span class="tok-palabra">NULL</span>)          <span class="tok-comentario"># 0</span>
+<span class="tok-funcion">length</span>(<span class="tok-palabra">NA</span>)            <span class="tok-comentario"># 1 — NA ocupa una posición</span>
+
+<span class="tok-funcion">is.na</span>(<span class="tok-funcion">c</span>(<span class="tok-numero">1</span>, <span class="tok-palabra">NA</span>, <span class="tok-numero">3</span>))    <span class="tok-comentario"># FALSE TRUE FALSE</span>
+<span class="tok-funcion">is.null</span>(<span class="tok-palabra">NULL</span>)         <span class="tok-comentario"># TRUE</span>
+
+<span class="tok-comentario"># Trampa: NA == NA es NA, no TRUE</span>
+<span class="tok-palabra">NA</span> <span class="tok-operador">==</span> <span class="tok-palabra">NA</span>              <span class="tok-comentario"># NA</span>
+<span class="tok-funcion">identical</span>(<span class="tok-palabra">NA</span>, <span class="tok-palabra">NA</span>)     <span class="tok-comentario"># TRUE — usa identical() para comparar</span></code></pre>
+
+<p>El comportamiento "contaminante" de NA es deliberado: si no sabes un valor, no sabes su promedio. Pero significa que <strong>siempre</strong> debes decidir explícitamente si los descartas con <code>na.rm = TRUE</code> o si los manejas antes.</p>
+
+<div class="aviso"><strong>NA tiene tipo</strong>
+<code>NA</code> a secas es lógico. Si lo agregas a un vector numérico, R lo convierte. Pero a veces necesitas el tipo correcto explícito:
+<pre><code class="r"><span class="tok-funcion">c</span>(<span class="tok-numero">1</span>, <span class="tok-numero">2</span>, <span class="tok-palabra">NA</span>)                 <span class="tok-comentario"># double — OK</span>
+<span class="tok-funcion">c</span>(<span class="tok-numero">1L</span>, <span class="tok-numero">2L</span>, <span class="tok-palabra">NA_integer_</span>)      <span class="tok-comentario"># integer puro</span>
+<span class="tok-funcion">c</span>(<span class="tok-cadena">"a"</span>, <span class="tok-cadena">"b"</span>, <span class="tok-palabra">NA_character_</span>)  <span class="tok-comentario"># character puro</span></code></pre>
+Esto importa al definir columnas de tibbles de antemano o cuando una función exige un tipo estricto.
+</div>
+
+<h3>5. Inspeccionar objetos: las tres herramientas</h3>
+
+<p>Frente a cualquier objeto desconocido, tres comandos te dicen casi todo:</p>
+
+<pre><code class="r">asistencia <span class="tok-operador">&lt;-</span> readr<span class="tok-operador">::</span><span class="tok-funcion">read_csv</span>(<span class="tok-cadena">"data/asistencia_2024.csv"</span>)
+
+<span class="tok-comentario"># 1. str() — la radiografía estructural</span>
+<span class="tok-funcion">str</span>(asistencia)
+<span class="tok-comentario"># tibble [198,442 × 12]</span>
+<span class="tok-comentario">#  $ rbd       : num [1:198442] 1234 1234 1234 ...</span>
+<span class="tok-comentario">#  $ fecha     : Date [1:198442], format: "2024-03-01" "2024-03-02" ...</span>
+<span class="tok-comentario">#  $ estado    : chr [1:198442] "P" "P" "A" ...</span>
+
+<span class="tok-comentario"># 2. class() — qué es y qué hereda</span>
+<span class="tok-funcion">class</span>(asistencia)
+<span class="tok-comentario"># [1] "spec_tbl_df" "tbl_df" "tbl" "data.frame"</span>
+
+<span class="tok-comentario"># 3. attributes() — metadatos invisibles</span>
+<span class="tok-funcion">attributes</span>(asistencia)
+<span class="tok-comentario"># $names, $class, $row.names, $spec, ...</span></code></pre>
+
+<p>Variantes útiles según el caso:</p>
+
+<pre><code class="r"><span class="tok-funcion">glimpse</span>(asistencia)   <span class="tok-comentario"># tidyverse — orientado a tibbles, más legible</span>
+<span class="tok-funcion">head</span>(asistencia, <span class="tok-numero">3</span>)   <span class="tok-comentario"># primeras 3 filas</span>
+<span class="tok-funcion">dim</span>(asistencia)       <span class="tok-comentario"># filas y columnas</span>
+<span class="tok-funcion">names</span>(asistencia)     <span class="tok-comentario"># nombres de columnas</span>
+<span class="tok-funcion">sapply</span>(asistencia, class)  <span class="tok-comentario"># clase de cada columna</span></code></pre>
+
+<div class="dato-clave"><strong>Regla práctica</strong>
+Cuando un código falla con "object of type X is not subsettable" o similar: tu primera acción es <code>str(objeto)</code>. Casi siempre el problema es que crees tener un data.frame y tienes una lista, o crees tener un vector y tienes una lista de longitud 1. El 90% de los errores opacos en R se diagnostican con str().
+</div>
+
+<h3>6. Factores: un caso especial</h3>
+
+<p>Los factores son vectores categóricos con niveles explícitos y ordenados. Internamente son enteros con etiquetas. Útiles para ggplot2 (orden de barras), modelos estadísticos (categoría de referencia) y validación (un factor solo acepta sus niveles definidos).</p>
+
+<pre><code class="r">comuna <span class="tok-operador">&lt;-</span> <span class="tok-funcion">factor</span>(
+  <span class="tok-funcion">c</span>(<span class="tok-cadena">"Viña"</span>, <span class="tok-cadena">"Concón"</span>, <span class="tok-cadena">"Viña"</span>, <span class="tok-cadena">"Quintero"</span>, <span class="tok-cadena">"Concón"</span>),
+  levels <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"Viña"</span>, <span class="tok-cadena">"Concón"</span>, <span class="tok-cadena">"Quintero"</span>, <span class="tok-cadena">"Puchuncaví"</span>)
+)
+
+<span class="tok-funcion">levels</span>(comuna)        <span class="tok-comentario"># "Viña" "Concón" "Quintero" "Puchuncaví"</span>
+<span class="tok-funcion">as.integer</span>(comuna)    <span class="tok-comentario"># 1 2 1 3 2 — representación interna</span>
+<span class="tok-funcion">table</span>(comuna)         <span class="tok-comentario"># frecuencias por nivel, en orden definido</span></code></pre>
+
+<p>Definir niveles explícitos te garantiza un orden estable. Sin <code>levels = ...</code>, R los ordena alfabéticamente, lo que en castellano da resultados raros (Á antes que B, ñ después de z).</p>
+
+<p>El paquete <code>forcats</code> (módulo 7) extiende esto con funciones para reordenar, agrupar niveles raros, recodificar. Por ahora basta saber que un factor es un integer con etiquetas y orden.</p>
+
+<h3>7. Mapa de tipos vs clases</h3>
+
+<p>Tipo y clase no son lo mismo:</p>
+
+<table>
+<thead><tr><th>Objeto</th><th><code>typeof()</code></th><th><code>class()</code></th></tr></thead>
+<tbody>
+<tr><td><code>1:5</code></td><td>integer</td><td>integer</td></tr>
+<tr><td><code>c(1.5, 2.5)</code></td><td>double</td><td>numeric</td></tr>
+<tr><td><code>factor("a")</code></td><td>integer</td><td>factor</td></tr>
+<tr><td><code>as.Date("2024-01-01")</code></td><td>double</td><td>Date</td></tr>
+<tr><td><code>list()</code></td><td>list</td><td>list</td></tr>
+<tr><td><code>data.frame()</code></td><td>list</td><td>data.frame</td></tr>
+<tr><td><code>tibble()</code></td><td>list</td><td>tbl_df, tbl, data.frame</td></tr>
+</tbody>
+</table>
+
+<p><code>typeof()</code> revela el almacenamiento real. <code>class()</code> revela el comportamiento. Las fechas son doubles (días desde 1970-01-01) con clase Date encima. Los factores son integers con clase factor encima. Esta separación tipo/clase es lo que permite que R sea extensible: agregar una clase nueva no requiere un tipo nuevo.</p>
+
+<h2>Ejercicios resueltos</h2>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 1</h4>
+  <p>Tienes este objeto. Sin ejecutar nada, predice qué devuelven <code>typeof(x)</code> y <code>class(x)</code>. Luego verifica.</p>
+  <pre><code class="r">x <span class="tok-operador">&lt;-</span> <span class="tok-funcion">list</span>(
+  matricula <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">120L</span>, <span class="tok-numero">130L</span>, <span class="tok-numero">95L</span>),
+  comunas   <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"Viña"</span>, <span class="tok-cadena">"Concón"</span>),
+  activo    <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>
+)</code></pre>
+  <details><summary></summary>
+    <p><code>typeof(x)</code> devuelve <code>"list"</code> (es una lista, sin importar qué contenga). <code>class(x)</code> devuelve <code>"list"</code> también, porque no le hemos asignado clase distinta.</p>
+    <p>Para los elementos individuales:</p>
+    <pre><code class="r"><span class="tok-funcion">typeof</span>(x$matricula)   <span class="tok-comentario"># "integer" — por el sufijo L</span>
+<span class="tok-funcion">typeof</span>(x$comunas)     <span class="tok-comentario"># "character"</span>
+<span class="tok-funcion">typeof</span>(x$activo)      <span class="tok-comentario"># "logical"</span>
+
+<span class="tok-funcion">class</span>(x$matricula)    <span class="tok-comentario"># "integer"</span>
+<span class="tok-funcion">str</span>(x)
+<span class="tok-comentario"># List of 3</span>
+<span class="tok-comentario">#  $ matricula: int [1:3] 120 130 95</span>
+<span class="tok-comentario">#  $ comunas  : chr [1:2] "Viña" "Concón"</span>
+<span class="tok-comentario">#  $ activo   : logi TRUE</span></code></pre>
+  </details></div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 2</h4>
+  <p>Lees un CSV de notas y al calcular el promedio R te devuelve <code>NA</code> con un warning sobre "argument is not numeric". Diagnostica.</p>
+  <details><summary></summary>
+    <p>El warning ya da la pista: la columna no es numérica. Probable causa: coma como decimal en el CSV (formato chileno).</p>
+    <pre><code class="r">df <span class="tok-operador">&lt;-</span> readr<span class="tok-operador">::</span><span class="tok-funcion">read_csv</span>(<span class="tok-cadena">"notas.csv"</span>)
+<span class="tok-funcion">str</span>(df)
+<span class="tok-comentario"># tibble:</span>
+<span class="tok-comentario">#  $ alumno: chr "001" "002" ...</span>
+<span class="tok-comentario">#  $ nota  : chr "6,5" "5,8" ...     # ← aquí el problema</span>
+
+<span class="tok-comentario"># Diagnóstico: la columna nota es character, no numeric.</span>
+<span class="tok-comentario"># Solución: parsear convirtiendo coma a punto.</span>
+df <span class="tok-operador">&lt;-</span> df <span class="tok-pipe">|&gt;</span>
+  dplyr<span class="tok-operador">::</span><span class="tok-funcion">mutate</span>(nota <span class="tok-operador">=</span> <span class="tok-funcion">as.numeric</span>(<span class="tok-funcion">gsub</span>(<span class="tok-cadena">","</span>, <span class="tok-cadena">"."</span>, nota)))
+
+<span class="tok-funcion">mean</span>(df$nota, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+
+<span class="tok-comentario"># Mejor solución desde la lectura:</span>
+df <span class="tok-operador">&lt;-</span> readr<span class="tok-operador">::</span><span class="tok-funcion">read_csv2</span>(<span class="tok-cadena">"notas.csv"</span>)
+<span class="tok-comentario"># read_csv2 asume separador ; y decimal , (formato europeo/latinoamericano)</span></code></pre>
+  </details></div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 3</h4>
+  <p>Tienes un vector con valores faltantes. Necesitas el promedio, el conteo de no-faltantes y el porcentaje de faltantes. Escríbelo en tres líneas.</p>
+  <details><summary></summary>
+    <pre><code class="r">x <span class="tok-operador">&lt;-</span> <span class="tok-funcion">c</span>(<span class="tok-numero">5.2</span>, <span class="tok-palabra">NA</span>, <span class="tok-numero">6.7</span>, <span class="tok-numero">4.8</span>, <span class="tok-palabra">NA</span>, <span class="tok-numero">7.0</span>, <span class="tok-palabra">NA</span>)
+
+<span class="tok-funcion">mean</span>(x, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)              <span class="tok-comentario"># 5.925</span>
+<span class="tok-funcion">sum</span>(<span class="tok-operador">!</span><span class="tok-funcion">is.na</span>(x))                     <span class="tok-comentario"># 4 — cantidad de valores válidos</span>
+<span class="tok-funcion">mean</span>(<span class="tok-funcion">is.na</span>(x))                     <span class="tok-comentario"># 0.4286 — proporción de NA</span></code></pre>
+    <p>Truco: <code>mean(is.na(x))</code> funciona porque TRUE y FALSE se coercionan a 1 y 0 al hacer la media. Es el patrón idiomático para "qué proporción cumple esta condición". Aplicable en muchos diagnósticos: <code>mean(x &gt; umbral, na.rm = TRUE)</code>, <code>mean(estado == "P")</code>, etc.</p>
+  </details></div>
+
+<h2>Ejercicios propuestos</h2>
+
+<ol>
+  <li>Crea una lista con tres elementos: un vector de fechas, un vector numérico y otra lista anidada. Inspecciónala con <code>str()</code> y dibuja en papel su estructura jerárquica.</li>
+  <li>Convierte el vector <code>c("alto", "medio", "bajo", "medio", "alto")</code> en un factor con niveles ordenados (alto &gt; medio &gt; bajo). Verifica con <code>levels()</code>.</li>
+  <li>Investiga la diferencia entre <code>is.numeric()</code>, <code>is.double()</code> e <code>is.integer()</code>. Genera ejemplos donde una sea TRUE y otra FALSE.</li>
+  <li>Crea un data.frame con 5 filas y guarda una columna como <code>NA</code> completo. ¿Qué tipo tiene esa columna? ¿Cómo lo controlas?</li>
+  <li>Toma uno de tus datasets reales (asistencia, matrícula o SIMCE). Ejecuta <code>str()</code> y describe la estructura en una oración: cuántas filas, cuántas columnas, qué tipos predominan, qué columnas tienen NAs.</li>
+  <li>Investiga qué hace <code>identical()</code> vs <code>==</code>. ¿En qué casos darían respuestas distintas? Construye al menos dos ejemplos.</li>
+</ol>
+
+<h2>Cierre</h2>
+
+<p>Si terminado el módulo puedes mirar el output de <code>str()</code> de un objeto cualquiera y describirlo en una oración (qué tipo es, qué contiene, qué clases hereda), tienes lo que necesitas para el módulo 3, donde aprenderás a extraer datos de estas estructuras con precisión.</p>
+
+<nav class="nav-modulo">
+  <a href="01-positron-entorno.html" class="anterior">
+    <span class="etiqueta">Anterior</span>
+    Módulo 1 · Positron como entorno
+  </a>
+  <a href="03-subsetting.html" class="siguiente">
+    <span class="etiqueta">Siguiente</span>
+    Módulo 3 · Subsetting en R base
+  </a>
+</nav>
+
+</main>
+</body>
+</html>

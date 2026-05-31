@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Módulo 10 · Git para proyectos R — Curso de R y Positron</title>
+<link rel="stylesheet" href="../assets/estilos.css">
+</head>
+<body>
+<main class="contenedor">
+
+<a href="../index.html" class="volver">Volver al índice</a>
+
+<div class="modulo-meta">
+  Módulo 10 <span class="tipo">Fundamental</span>
+</div>
+<h1>Git para proyectos R</h1>
+
+<div class="ficha">
+  <dl>
+    <dt>Objetivo</dt><dd>Versionar proyectos R sin destruir outputs ni perder trabajo.</dd>
+    <dt>Duración</dt><dd>3 h</dd>
+    <dt>Prerrequisitos</dt><dd>Módulo 8.</dd>
+    <dt>Criterio de dominio</dt><dd>Versionar un proyecto R con .gitignore correcto y resolver un conflicto en un archivo .R sin perder cambios.</dd>
+    <dt>Anclaje real</dt><dd>Tus repositorios tomgc/* en GitHub.</dd>
+  </dl>
+</div>
+
+<h2>Introducción</h2>
+
+<p>Ya tienes Git y GitHub configurados (14 repos clonados, CLI funcionando). Este módulo se enfoca en lo específico de versionar proyectos R: qué versionar y qué no, cómo manejar archivos generados (output), workflow con renv, y resolución de conflictos en archivos de código y .qmd.</p>
+
+<p>No es un tutorial general de Git. Asume comandos básicos: <code>git add</code>, <code>commit</code>, <code>push</code>, <code>pull</code>, <code>status</code>, <code>log</code>.</p>
+
+<h2>Contenido</h2>
+
+<h3>1. .gitignore para R: qué excluir</h3>
+
+<p>La regla central: <strong>versiona el código y los inputs, no los outputs ni el estado de sesión</strong>. Los outputs se regeneran corriendo el código; versionarlos infla el repo y genera diffs falsos en cada render.</p>
+
+<pre><code class="bash"># .gitignore canónico para proyectos R
+
+# === Estado de sesión R ===
+.Rhistory
+.RData
+.Rproj.user/
+.Ruserdata
+
+# === Outputs generados ===
+output/
+*.html
+*.docx
+*.pdf
+*.png
+*.svg
+
+# === Excepción: imágenes que SÍ versionas (logos, referencias) ===
+!docs/imagenes/
+!docs/imagenes/*.png
+
+# === renv ===
+renv/library/
+renv/local/
+renv/staging/
+renv/python/
+# renv.lock SÍ se versiona
+
+# === Datos pesados o sensibles ===
+data/raw/
+data/sensible/
+
+# === Sistema ===
+.DS_Store
+Thumbs.db
+
+# === Editor ===
+.vscode/
+*.swp</code></pre>
+
+<div class="aviso"><strong>Datos identificables</strong>
+Nombres, RUTs, direcciones de estudiantes: NUNCA al repo, ni siquiera privado. Si necesitas un dataset de ejemplo para que otros corran tu código, genera datos sintéticos con <code>charlatan</code> o anonimiza con hash. El repo es para código; los datos viven en OneDrive o donde corresponda.
+</div>
+
+<h3>2. Workflow básico R + Git</h3>
+
+<pre><code class="bash"># Inicializar un proyecto R existente con Git
+cd ~/proyectos/mi-analisis
+git init
+git add .gitignore README.md
+git commit -m "Inicial: estructura del proyecto"
+
+# Agregar remoto en GitHub usando gh CLI
+gh repo create mi-analisis --private --source=. --push
+
+# Workflow diario
+git status                              # qué cambió
+git diff scripts/03_analisis.R          # ver cambios línea a línea
+git add scripts/03_analisis.R
+git commit -m "Agrega validación de matrícula en análisis"
+git push</code></pre>
+
+<div class="dato-clave"><strong>Frecuencia de commits</strong>
+Un commit por idea, no por archivo ni por sesión. "Agrega función calcular_tasa con validación" es un buen mensaje. "Cambios varios" o "wip" no lo son. Vas a leerte a ti mismo en 3 meses; sé claro. Un commit debe poder describirse en una sola línea sin la palabra "y".
+</div>
+
+<h3>3. Branches para experimentar</h3>
+
+<p>Cuando vas a hacer un refactor mayor (renombrar funciones, reorganizar carpetas) que podría romper cosas, créa un branch.</p>
+
+<pre><code class="bash"># Crear y cambiar a un branch nuevo
+git checkout -b refactor-funciones-tabla
+
+# Trabajar, commitear normalmente
+git add R/funciones_tabla.R
+git commit -m "Extrae helper estilizar_borde"
+
+# Cuando esté listo, volver a main y fusionar
+git checkout main
+git merge refactor-funciones-tabla
+
+# O hacer un Pull Request en GitHub para revisar antes
+git push -u origin refactor-funciones-tabla
+gh pr create</code></pre>
+
+<p>Branches útiles también para sesiones de cierre: si la sesión actual quedó en estado intermedio y necesitas commitear sin contaminar main, haz <code>git checkout -b sesion-v13-en-curso</code> y commitea allí. Mergeas a main cuando el estado quede estable.</p>
+
+<h3>4. Conflictos en archivos .R</h3>
+
+<p>Cuando dos branches modificaron la misma zona de un archivo, Git inserta marcadores y te pide resolver manualmente.</p>
+
+<pre><code class="r">calcular_tasa <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(df) {
+<span class="tok-operador">&lt;</span><span class="tok-operador">&lt;</span><span class="tok-operador">&lt;</span><span class="tok-operador">&lt;</span><span class="tok-operador">&lt;</span><span class="tok-operador">&lt;</span><span class="tok-operador">&lt;</span> HEAD
+  df <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">mutate</span>(asistio <span class="tok-operador">=</span> <span class="tok-funcion">as.integer</span>(estado <span class="tok-operador">==</span> <span class="tok-cadena">"P"</span>)) <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">summarise</span>(tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>), .by <span class="tok-operador">=</span> rbd)
+<span class="tok-operador">==</span><span class="tok-operador">==</span><span class="tok-operador">==</span><span class="tok-operador">=</span>
+  df <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">filter</span>(<span class="tok-operador">!</span><span class="tok-funcion">is.na</span>(estado)) <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">mutate</span>(asistio <span class="tok-operador">=</span> <span class="tok-funcion">as.integer</span>(estado <span class="tok-operador">==</span> <span class="tok-cadena">"P"</span>)) <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">summarise</span>(tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio), .by <span class="tok-operador">=</span> rbd)
+<span class="tok-operador">&gt;</span><span class="tok-operador">&gt;</span><span class="tok-operador">&gt;</span><span class="tok-operador">&gt;</span><span class="tok-operador">&gt;</span><span class="tok-operador">&gt;</span><span class="tok-operador">&gt;</span> refactor<span class="tok-operador">-</span>validacion
+}</code></pre>
+
+<p>Para resolver: decides qué versión queda (puede ser la mezcla de ambas), borras los marcadores <code>&lt;&lt;&lt;</code>, <code>===</code>, <code>&gt;&gt;&gt;</code>, guardas, y luego:</p>
+
+<pre><code class="bash">git add R/utils.R
+git commit            # commit de merge
+
+# Verifica que el archivo se parsea sin error:
+Rscript -e 'source("R/utils.R")'</code></pre>
+
+<div class="aviso"><strong>Conflictos en .qmd</strong>
+Los archivos Quarto pueden tener conflictos tanto en el código como en el texto. Resuelve con cuidado, especialmente si los chunks tienen labels: dos chunks con el mismo label rompen el render. Después de resolver, siempre re-renderiza para verificar que el output no se rompió.
+</div>
+
+<h3>5. Versionar con renv</h3>
+
+<p>El archivo <code>renv.lock</code> se versiona (es la "receta" de paquetes). La carpeta <code>renv/library/</code> no se versiona (es enorme y específica de tu OS).</p>
+
+<pre><code class="bash"># Flujo cuando agregas un paquete</code></pre>
+<pre><code class="r"><span class="tok-funcion">install.packages</span>(<span class="tok-cadena">"survey"</span>)
+renv<span class="tok-operador">::</span><span class="tok-funcion">snapshot</span>()       <span class="tok-comentario"># actualiza renv.lock</span></code></pre>
+<pre><code class="bash">git add renv.lock
+git commit -m "Agrega paquete survey"
+
+# Flujo cuando otro colaborador cambió paquetes
+git pull</code></pre>
+<pre><code class="r">renv<span class="tok-operador">::</span><span class="tok-funcion">restore</span>()        <span class="tok-comentario"># instala/actualiza según el nuevo renv.lock</span></code></pre>
+
+<h3>6. Mensajes de commit útiles</h3>
+
+<p>Convención simple inspirada en Conventional Commits, adaptada al trabajo solo de un analista:</p>
+
+<table>
+<thead><tr><th>Prefijo</th><th>Cuándo</th><th>Ejemplo</th></tr></thead>
+<tbody>
+<tr><td><code>feat:</code></td><td>Nueva funcionalidad</td><td>feat: agrega tabla re12 con cohorte 2024</td></tr>
+<tr><td><code>fix:</code></td><td>Corrige bug</td><td>fix: corrige cálculo de tasa cuando hay solo NA</td></tr>
+<tr><td><code>refactor:</code></td><td>Cambio interno sin alterar output</td><td>refactor: extrae estilizar_borde a R/utils.R</td></tr>
+<tr><td><code>docs:</code></td><td>README, comentarios, docs</td><td>docs: actualiza README con instrucciones de renv</td></tr>
+<tr><td><code>chore:</code></td><td>Tareas de mantención</td><td>chore: actualiza .gitignore</td></tr>
+<tr><td><code>data:</code></td><td>Cambio en metadata o datos versionados</td><td>data: actualiza catálogo de escuelas 2025</td></tr>
+</tbody>
+</table>
+
+<p>No es obligatorio, pero al pasar el tiempo poder filtrar <code>git log --grep="^fix:"</code> es útil.</p>
+
+<h3>7. gh CLI para flujos comunes</h3>
+
+<pre><code class="bash"># Crear repo y subir el proyecto actual
+gh repo create mi-proyecto --private --source=. --push
+
+# Listar tus repos
+gh repo list tomgc
+
+# Clonar
+gh repo clone tomgc/mi-proyecto
+
+# Crear pull request desde branch actual
+gh pr create --title "Refactor funciones de tabla" --body "..."
+
+# Ver el repo en navegador
+gh repo view --web
+
+# Crear release con tag
+gh release create v1.0 --notes "Primera entrega de minuta"</code></pre>
+
+<h3>8. Recuperar archivos</h3>
+
+<pre><code class="bash"># Ver el log de un archivo
+git log -- R/utils.R
+
+# Recuperar versión anterior de un archivo (sin afectar otros)
+git checkout <hash> -- R/utils.R
+
+# Ver el contenido de un archivo en un commit específico sin restaurarlo
+git show <hash>:R/utils.R
+
+# Revertir un commit completo creando un nuevo commit inverso
+git revert <hash>
+
+# Deshacer último commit pero conservar cambios sin staging
+git reset --soft HEAD~1
+
+# Deshacer último commit y descartar cambios (PELIGROSO)
+git reset --hard HEAD~1</code></pre>
+
+<div class="aviso"><strong>Antes de cualquier reset --hard</strong>
+Verifica que no hay cambios sin commit (<code>git status</code>) y que el commit que vas a perder no es necesario. Una vez ejecutado, los cambios son irrecuperables sin reflog.
+</div>
+
+<h2>Ejercicios resueltos</h2>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 1</h4>
+  <p>Te pasaron un repo y al clonarlo aparecen 200 archivos sin commitear (outputs, .DS_Store, renv/library/...). ¿Qué haces?</p>
+  <details><summary></summary>
+    <pre><code class="bash"># 1. Verifica el .gitignore actual
+cat .gitignore
+
+# 2. Si está incompleto, edítalo agregando lo que falte
+# (ver sección "gitignore para R: qué excluir")
+
+# 3. Si los archivos YA fueron commiteados antes, sácalos del índice
+git rm -r --cached output/ renv/library/ .DS_Store
+git commit -m "chore: ignora archivos generados y temporales"
+
+# 4. Verifica
+git status</code></pre>
+    <p>La sutileza: <code>git rm --cached</code> saca del índice de Git pero no del disco. Los archivos siguen ahí, pero ya no se rastrean. Útil cuando alguien commiteó cosas que no debió.</p>
+  </details>
+</div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 2</h4>
+  <p>Hiciste un commit con un mensaje horrible (<code>"wip"</code>) hace 5 minutos y aún no has hecho push. ¿Cómo lo corriges?</p>
+  <details><summary></summary>
+    <pre><code class="bash"># Cambiar el mensaje del último commit
+git commit --amend -m "feat: agrega validación de columnas en leer_excel"
+
+# Si además quieres agregar archivos olvidados
+git add R/utils.R
+git commit --amend --no-edit    # mantiene el mensaje actual</code></pre>
+    <p><strong>Regla importante:</strong> <code>--amend</code> reescribe historia. Solo úsalo si el commit <em>no</em> ha sido pusheado. Si ya está en remoto, hacer amend + push obliga a un push forzado que rompe el historial de cualquiera que haya hecho pull en medio.</p>
+  </details>
+</div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 3</h4>
+  <p>Resuelve este conflicto manualmente. La función debe filtrar valores no nulos antes de calcular y dejar el cálculo con <code>na.rm = TRUE</code> para defensa adicional.</p>
+  <pre><code class="r">calcular_tasa <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(df) {
+<span class="tok-operador">&lt;</span><span class="tok-operador">&lt;</span><span class="tok-operador">&lt;</span><span class="tok-operador">&lt;</span><span class="tok-operador">&lt;</span><span class="tok-operador">&lt;</span><span class="tok-operador">&lt;</span> HEAD
+  df <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">mutate</span>(asistio <span class="tok-operador">=</span> <span class="tok-funcion">as.integer</span>(estado <span class="tok-operador">==</span> <span class="tok-cadena">"P"</span>)) <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">summarise</span>(tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>), .by <span class="tok-operador">=</span> rbd)
+<span class="tok-operador">==</span><span class="tok-operador">==</span><span class="tok-operador">==</span><span class="tok-operador">=</span>
+  df <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">filter</span>(<span class="tok-operador">!</span><span class="tok-funcion">is.na</span>(estado)) <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">mutate</span>(asistio <span class="tok-operador">=</span> <span class="tok-funcion">as.integer</span>(estado <span class="tok-operador">==</span> <span class="tok-cadena">"P"</span>)) <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">summarise</span>(tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio), .by <span class="tok-operador">=</span> rbd)
+<span class="tok-operador">&gt;</span><span class="tok-operador">&gt;</span><span class="tok-operador">&gt;</span><span class="tok-operador">&gt;</span><span class="tok-operador">&gt;</span><span class="tok-operador">&gt;</span><span class="tok-operador">&gt;</span> refactor<span class="tok-operador">-</span>validacion
+}</code></pre>
+  <details><summary></summary>
+    <pre><code class="r">calcular_tasa <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(df) {
+  df <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">filter</span>(<span class="tok-operador">!</span><span class="tok-funcion">is.na</span>(estado)) <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">mutate</span>(asistio <span class="tok-operador">=</span> <span class="tok-funcion">as.integer</span>(estado <span class="tok-operador">==</span> <span class="tok-cadena">"P"</span>)) <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">summarise</span>(tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>), .by <span class="tok-operador">=</span> rbd)
+}</code></pre>
+    <pre><code class="bash">git add R/funciones_tabla.R
+git commit             # commit de merge sin necesitar mensaje
+Rscript -e 'source("R/funciones_tabla.R")'   # validar sintaxis</code></pre>
+    <p>Tomé el filter del branch de validación y el na.rm del HEAD: ambas defensas son útiles y no se contradicen. Eliminé los marcadores y validé que el archivo parsea.</p>
+  </details>
+</div>
+
+<h2>Ejercicios propuestos</h2>
+
+<ol>
+  <li>Toma uno de tus repos en GitHub y audita su <code>.gitignore</code>. Identifica al menos una cosa que esté versionada y no debería (probablemente <code>.DS_Store</code> o algún output).</li>
+  <li>Crea un branch experimental, haz cambios, revierte usando <code>git checkout main</code> sin perder el experimento. Luego retoma el branch con <code>git checkout</code> nuevamente.</li>
+  <li>Simula un conflicto: edita la misma línea en dos branches y haz merge. Resuelve manualmente y verifica que el archivo R sigue siendo válido.</li>
+  <li>Configura un alias en tu shell para <code>git status</code> (ej. <code>alias gs="git status"</code>). Mide cuántas veces lo usas en una sesión real.</li>
+  <li>Investiga <code>git stash</code>. ¿Cuándo es útil frente a <code>git checkout -b sesion-temporal</code>?</li>
+  <li>Crea un README para uno de tus proyectos siguiendo la plantilla del módulo 8. Commitéalo con mensaje convencional (<code>docs:</code>).</li>
+</ol>
+
+<h2>Cierre</h2>
+
+<p>Git para proyectos R es 80% saber qué versionar y 20% saber resolver problemas cuando algo se rompe. Si tu workflow diario es <code>status → diff → add → commit → push</code> sin sorpresas, y sabes recuperar archivos antiguos cuando lo necesitas, el módulo está cumplido. Lo demás (rebase, cherry-pick, submodules) es para cuando lo necesites: el 95% del trabajo cabe en este módulo.</p>
+
+<nav class="nav-modulo">
+  <a href="09-funciones-propias.html" class="anterior">
+    <span class="etiqueta">Anterior</span>
+    Módulo 9 · Funciones propias
+  </a>
+  <a href="11-auditoria-refactoring.html" class="siguiente">
+    <span class="etiqueta">Siguiente</span>
+    Módulo 11 · Auditoría y refactoring
+  </a>
+</nav>
+
+</main>
+</body>
+</html>

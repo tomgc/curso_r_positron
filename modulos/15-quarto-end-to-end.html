@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Módulo 15 · Quarto end-to-end — Curso de R y Positron</title>
+<link rel="stylesheet" href="../assets/estilos.css">
+</head>
+<body>
+<main class="contenedor">
+
+<a href="../index.html" class="volver">Volver al índice</a>
+
+<div class="modulo-meta">
+  Módulo 15 <span class="tipo">Fundamental</span>
+</div>
+<h1>Quarto end-to-end</h1>
+
+<div class="ficha">
+  <dl>
+    <dt>Objetivo</dt><dd>Producir documentos reproducibles parametrizados con código embebido.</dd>
+    <dt>Duración</dt><dd>6 h</dd>
+    <dt>Prerrequisitos</dt><dd>Módulo 14.</dd>
+    <dt>Criterio de dominio</dt><dd>Renderizar una minuta completa desde un .qmd parametrizado, sin intervención manual.</dd>
+    <dt>Anclaje real</dt><dd>Tu pipeline de minutas técnicas (asistencia, SIMCE).</dd>
+  </dl>
+</div>
+
+<h2>Introducción</h2>
+
+<p>Quarto es el sucesor de RMarkdown. Es un sistema de publicación que combina texto Markdown con código R (también Python, Julia) y produce HTML, PDF, Word, presentaciones y más. Tus minutas técnicas ya son archivos .qmd; este módulo te da control completo sobre ellas.</p>
+
+<p>La ventaja central de Quarto sobre escribir directamente en Word: el documento se regenera desde el código. Cuando cambian los datos, ejecutas render y todo se actualiza. Cuando descubres un bug en una tabla, lo arreglas en una sola línea y todas las tablas afectadas se corrigen automáticamente.</p>
+
+<h2>Contenido</h2>
+
+<h3>1. Estructura básica de un .qmd</h3>
+
+<pre><code class="markdown">---
+title: "Minuta de asistencia"
+subtitle: "SLEP Costa Central · Marzo 2024"
+author: "Tomás G."
+date: today
+format:
+  docx:
+    reference-doc: plantilla-slep.docx
+    toc: false
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+## Resumen ejecutivo
+
+La tasa de asistencia promedio en marzo fue de...
+
+```{r}
+#| label: tbl-resumen
+#| tbl-cap: "Resumen comunal"
+
+tabla_re1 <- generar_tabla_re1(datos_marzo)
+tabla_re1
+```
+
+El gráfico siguiente muestra...
+
+```{r}
+#| label: fig-mensual
+#| fig-cap: "Evolución mensual"
+
+graficar_mensual(datos_marzo)
+```
+</code></pre>
+
+<p>Tres partes: YAML al inicio (configuración), texto Markdown (cuerpo del documento), chunks de código (bloques que ejecutan R y embeben su resultado).</p>
+
+<h3>2. YAML: configuración del documento</h3>
+
+<pre><code class="yaml">---
+title: "Minuta"
+format:
+  docx:
+    reference-doc: plantilla-slep.docx   # estilos del Word
+    number-sections: false
+    toc: true
+    toc-depth: 2
+  html:
+    theme: cosmo
+    code-fold: true
+execute:
+  echo: false                             # no muestra el código en el output
+  warning: false
+  message: false
+  fig-width: 8
+  fig-height: 5
+  fig-dpi: 300
+lang: es
+---</code></pre>
+
+<p>Multi-formato: el mismo .qmd genera Word y HTML según qué pidas. <code>quarto::quarto_render("minuta.qmd", output_format = "docx")</code>.</p>
+
+<h3>3. Chunks: opciones esenciales</h3>
+
+<pre><code class="r"><span class="tok-comentario">#| label: nombre-unico         # ID del chunk para referencia cruzada</span>
+<span class="tok-comentario">#| echo: false                  # no mostrar código en output</span>
+<span class="tok-comentario">#| eval: true                   # ejecutar (false para skip)</span>
+<span class="tok-comentario">#| include: false               # ejecutar pero no mostrar output</span>
+<span class="tok-comentario">#| warning: false               # ocultar warnings</span>
+<span class="tok-comentario">#| message: false               # ocultar messages</span>
+<span class="tok-comentario">#| fig-cap: "Caption del gráfico"</span>
+<span class="tok-comentario">#| tbl-cap: "Caption de la tabla"</span>
+<span class="tok-comentario">#| fig-width: 10</span>
+<span class="tok-comentario">#| fig-height: 6</span></code></pre>
+
+<p>Las opciones globales en el YAML (<code>execute:</code>) son los defaults; las locales al chunk los sobrescriben.</p>
+
+<h3>4. Parámetros: el mismo .qmd para varios meses</h3>
+
+<pre><code class="markdown">---
+title: "Minuta de asistencia"
+params:
+  mes_objetivo: 3
+  anio: 2024
+  comuna_filtro: NULL
+format: docx
+---
+
+```{r}
+#| include: false
+mes <- params$mes_objetivo
+anio <- params$anio
+```
+
+# Asistencia mes `r mes`/`r anio`
+</code></pre>
+
+<pre><code class="r"><span class="tok-comentario"># Renderizar para distintos meses sin tocar el .qmd</span>
+quarto<span class="tok-operador">::</span><span class="tok-funcion">quarto_render</span>(
+  here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"docs"</span>, <span class="tok-cadena">"minuta.qmd"</span>),
+  execute_params <span class="tok-operador">=</span> <span class="tok-funcion">list</span>(mes_objetivo <span class="tok-operador">=</span> <span class="tok-numero">4</span>, anio <span class="tok-operador">=</span> <span class="tok-numero">2024</span>),
+  output_file <span class="tok-operador">=</span> <span class="tok-cadena">"minuta-abril-2024.docx"</span>
+)
+
+<span class="tok-comentario"># Renderizar para todos los meses</span>
+purrr<span class="tok-operador">::</span><span class="tok-funcion">walk</span>(<span class="tok-numero">3</span>:<span class="tok-numero">12</span>, \(m) {
+  quarto<span class="tok-operador">::</span><span class="tok-funcion">quarto_render</span>(
+    here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"docs"</span>, <span class="tok-cadena">"minuta.qmd"</span>),
+    execute_params <span class="tok-operador">=</span> <span class="tok-funcion">list</span>(mes_objetivo <span class="tok-operador">=</span> m, anio <span class="tok-operador">=</span> <span class="tok-numero">2024</span>),
+    output_file <span class="tok-operador">=</span> <span class="tok-funcion">sprintf</span>(<span class="tok-cadena">"minuta-%02d-2024.docx"</span>, m)
+  )
+})</code></pre>
+
+<h3>5. Inline code: valores dentro del texto</h3>
+
+<pre><code class="markdown">La tasa promedio de asistencia fue de `r round(mean(datos$tasa) * 100, 1)`%
+en `r nrow(datos)` escuelas evaluadas.</code></pre>
+
+<p>Todo lo que va entre <code>`r ... `</code> se evalúa como R y se inserta como texto. Útil para que números clave del resumen ejecutivo no queden hardcoded.</p>
+
+<h3>6. Reference doc para estilos Word</h3>
+
+<p>Word usa estilos nombrados (Heading 1, Heading 2, Normal, Caption). Para que tu .docx final tenga la tipografía y márgenes de las minutas SLEP, le pasas una plantilla:</p>
+
+<pre><code class="yaml">format:
+  docx:
+    reference-doc: plantilla-slep.docx</code></pre>
+
+<p>La plantilla es un .docx con los estilos ya definidos (no su contenido). Quarto la usa como cascarón al renderizar. Para crearla: renderiza una vez tu .qmd, abre el .docx resultante, ajusta los estilos a tu gusto, bórralo todo dejando solo los estilos, guárdalo como plantilla.</p>
+
+<h3>7. Working directory en subcarpetas</h3>
+
+<div class="aviso"><strong>Trampa conocida</strong>
+Si tu .qmd vive en <code>docs/minuta.qmd</code> y lo renderizas con <code>quarto_render()</code>, el working directory durante el render es <code>docs/</code>, no la raíz del proyecto. Soluciones:
+<ul>
+<li>Usar <code>here::here()</code> en lugar de rutas relativas.</li>
+<li>Forzar working directory en YAML: <code>execute-dir: project</code>.</li>
+<li>Cuando uses <code>source()</code> dentro del .qmd para cargar funciones, usa <code>here::here("R", "utils.R")</code>.</li>
+</ul>
+</div>
+
+<h3>8. Render desde Positron y desde script</h3>
+
+<pre><code class="r"><span class="tok-comentario"># Botón Render en Positron: lo más rápido para iteración interactiva</span>
+
+<span class="tok-comentario"># Programático (para scripts de orquestación):</span>
+quarto<span class="tok-operador">::</span><span class="tok-funcion">quarto_render</span>(
+  input <span class="tok-operador">=</span> here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"docs"</span>, <span class="tok-cadena">"minuta-asistencia.qmd"</span>),
+  output_format <span class="tok-operador">=</span> <span class="tok-cadena">"docx"</span>,
+  output_file <span class="tok-operador">=</span> <span class="tok-cadena">"minuta-marzo-2024.docx"</span>,
+  execute_params <span class="tok-operador">=</span> <span class="tok-funcion">list</span>(mes_objetivo <span class="tok-operador">=</span> <span class="tok-numero">3</span>, anio <span class="tok-operador">=</span> <span class="tok-numero">2024</span>)
+)
+
+<span class="tok-comentario"># Mover el output a la carpeta correcta</span>
+<span class="tok-funcion">file.rename</span>(
+  here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"docs"</span>, <span class="tok-cadena">"minuta-marzo-2024.docx"</span>),
+  here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"output"</span>, <span class="tok-cadena">"minuta-marzo-2024.docx"</span>)
+)</code></pre>
+
+<h3>9. Patrón típico de minuta</h3>
+
+<pre><code class="markdown">---
+title: "Minuta de asistencia"
+params:
+  mes: 3
+  anio: 2024
+format:
+  docx:
+    reference-doc: ../plantilla-slep.docx
+execute:
+  echo: false
+  warning: false
+---
+
+```{r}
+#| include: false
+library(here); library(dplyr); library(flextable); library(ggplot2)
+purrr::walk(
+  list.files(here("R"), pattern = "\\.R$", full.names = TRUE),
+  source
+)
+
+datos <- leer_datos_mes(params$mes, params$anio)
+```
+
+## Resumen ejecutivo
+
+En `r format_mes(params$mes)` la asistencia fue de
+**`r format_pct(mean(datos$tasa))`** en `r nrow(datos)` escuelas.
+
+## Tabla 1.1 — Resumen comunal
+
+```{r}
+#| label: tbl-1-1
+tabla_re1(datos)
+```
+
+## Figura 1 — Evolución
+
+```{r}
+#| label: fig-1
+#| fig-cap: "Tasa de asistencia mensual"
+graficar_serie(datos)
+```
+</code></pre>
+
+<h2>Ejercicios resueltos</h2>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 1</h4>
+  <p>Parametriza un .qmd existente: el mes y el año vienen del usuario al renderizar.</p>
+  <details><summary></summary>
+    <pre><code class="markdown">---
+title: "Minuta `r format(Sys.Date(), '%B %Y')`"
+params:
+  mes: 3
+  anio: 2024
+format: docx
+---
+
+```{r}
+#| include: false
+mes_actual <- params$mes
+anio_actual <- params$anio
+
+datos <- leer_asistencia() |>
+  dplyr::filter(mes == mes_actual, anio == anio_actual)
+```
+
+Análisis de `r nrow(datos)` registros del mes `r mes_actual`/`r anio_actual`.</code></pre>
+    <p>Render:</p>
+    <pre><code class="r">quarto<span class="tok-operador">::</span><span class="tok-funcion">quarto_render</span>(
+  <span class="tok-cadena">"minuta.qmd"</span>,
+  execute_params <span class="tok-operador">=</span> <span class="tok-funcion">list</span>(mes <span class="tok-operador">=</span> <span class="tok-numero">4</span>, anio <span class="tok-operador">=</span> <span class="tok-numero">2024</span>)
+)</code></pre>
+  </details>
+</div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 2</h4>
+  <p>Escribe una función <code>render_minuta_mes(mes, anio)</code> que renderice y guarde el output en la carpeta correcta.</p>
+  <details><summary></summary>
+    <pre><code class="r">render_minuta_mes <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(mes, anio) {
+  ruta_qmd <span class="tok-operador">&lt;-</span> here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"docs"</span>, <span class="tok-cadena">"minuta-asistencia.qmd"</span>)
+  nombre_salida <span class="tok-operador">&lt;-</span> <span class="tok-funcion">sprintf</span>(<span class="tok-cadena">"minuta-%02d-%d.docx"</span>, mes, anio)
+
+  quarto<span class="tok-operador">::</span><span class="tok-funcion">quarto_render</span>(
+    input <span class="tok-operador">=</span> ruta_qmd,
+    output_file <span class="tok-operador">=</span> nombre_salida,
+    execute_params <span class="tok-operador">=</span> <span class="tok-funcion">list</span>(mes <span class="tok-operador">=</span> mes, anio <span class="tok-operador">=</span> anio)
+  )
+
+  <span class="tok-comentario"># Quarto deja el output junto al .qmd; muévelo</span>
+  origen <span class="tok-operador">&lt;-</span> here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"docs"</span>, nombre_salida)
+  destino <span class="tok-operador">&lt;-</span> here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"output"</span>, <span class="tok-cadena">"minutas"</span>, nombre_salida)
+  <span class="tok-funcion">dir.create</span>(<span class="tok-funcion">dirname</span>(destino), recursive <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>, showWarnings <span class="tok-operador">=</span> <span class="tok-palabra">FALSE</span>)
+  <span class="tok-funcion">file.rename</span>(origen, destino)
+
+  <span class="tok-funcion">message</span>(<span class="tok-cadena">"Generado: "</span>, destino)
+  <span class="tok-funcion">invisible</span>(destino)
+}
+
+<span class="tok-comentario"># Renderizar todos los meses de un año</span>
+purrr<span class="tok-operador">::</span><span class="tok-funcion">walk</span>(<span class="tok-numero">3</span>:<span class="tok-numero">12</span>, \(m) <span class="tok-funcion">render_minuta_mes</span>(m, <span class="tok-numero">2024</span>))</code></pre>
+  </details>
+</div>
+
+<h2>Ejercicios propuestos</h2>
+
+<ol>
+  <li>Toma uno de tus .qmd reales y agrégale parámetros para mes y año. Renderiza para dos meses distintos sin modificar el .qmd.</li>
+  <li>Crea una plantilla Word (reference-doc) con los estilos SLEP. Aplica a un .qmd y verifica que la tipografía y márgenes cambien.</li>
+  <li>Implementa <code>render_minuta_mes()</code> y úsala para regenerar todas las minutas de 2024 desde la consola.</li>
+  <li>Investiga la opción <code>cache: true</code> en chunks pesados. ¿Cuándo conviene usarla?</li>
+  <li>Documenta tu .qmd con <code>fig-cap</code> y <code>tbl-cap</code> consistentes para que las referencias cruzadas (<code>@tbl-resumen</code>, <code>@fig-1</code>) funcionen.</li>
+  <li>Investiga <code>quarto::quarto_render()</code> con <code>output_format = "html"</code> y publica una versión web de tu minuta como alternativa al Word.</li>
+</ol>
+
+<h2>Cierre</h2>
+
+<p>Quarto materializa la promesa de reproducibilidad: un .qmd parametrizado + funciones reutilizables + plantilla Word = minutas que se generan con un comando. Cierra la Fase 3 del curso. A partir del módulo 16 entras a estadística aplicada, donde los entregables Quarto se llenan de modelos y resultados inferenciales.</p>
+
+<nav class="nav-modulo">
+  <a href="14-tablas-flextable-gt.html" class="anterior">
+    <span class="etiqueta">Anterior</span>
+    Módulo 14 · Tablas
+  </a>
+  <a href="16-estadistica-base.html" class="siguiente">
+    <span class="etiqueta">Siguiente</span>
+    Módulo 16 · Estadística descriptiva e inferencial
+  </a>
+</nav>
+
+</main>
+</body>
+</html>

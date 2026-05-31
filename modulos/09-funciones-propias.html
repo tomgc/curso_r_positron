@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Módulo 9 · Funciones propias y modularización — Curso de R y Positron</title>
+<link rel="stylesheet" href="../assets/estilos.css">
+</head>
+<body>
+<main class="contenedor">
+
+<a href="../index.html" class="volver">Volver al índice</a>
+
+<div class="modulo-meta">
+  Módulo 9 <span class="tipo">Fundamental</span>
+</div>
+<h1>Funciones propias y modularización</h1>
+
+<div class="ficha">
+  <dl>
+    <dt>Objetivo</dt><dd>Diseñar funciones reutilizables y organizarlas en archivos sourceables.</dd>
+    <dt>Duración</dt><dd>5 h</dd>
+    <dt>Prerrequisitos</dt><dd>Módulos 4 y 8.</dd>
+    <dt>Criterio de dominio</dt><dd>Refactorizar un script de 200+ líneas extrayendo al menos 3 funciones a un archivo R/utils.R sourceable.</dd>
+    <dt>Anclaje real</dt><dd>El patrón R/utils.R de tu pipeline de cohorte longitudinal.</dd>
+  </dl>
+</div>
+
+<h2>Introducción</h2>
+
+<p>Un script lineal de 500 líneas es difícil de leer, imposible de testear y propenso a romperse en cada modificación. Modularizar significa identificar bloques con responsabilidad clara y convertirlos en funciones nombradas con interfaces explícitas.</p>
+
+<p>Este módulo combina lo aprendido sobre funciones (módulo 4) con la estructura de proyecto (módulo 8). El resultado es código que puedes auditar, reutilizar entre proyectos y entregar a un colega con confianza.</p>
+
+<h2>Contenido</h2>
+
+<h3>1. ¿Cuándo extraer una función?</h3>
+
+<p>Tres señales independientes, cualquiera basta:</p>
+
+<ol>
+  <li><strong>Repetición.</strong> Copiaste 5+ líneas de un bloque a otro con pequeñas variaciones. Esas variaciones son los argumentos de tu nueva función.</li>
+  <li><strong>Comentario explicativo.</strong> Si necesitas escribir <code># calcula la tasa de asistencia ajustada por feriados</code> arriba de un bloque, ese bloque debería ser <code>calcular_tasa_ajustada()</code>. El nombre de la función reemplaza al comentario.</li>
+  <li><strong>Nivel de abstracción mezclado.</strong> Cuando en 10 líneas conviven detalles de manipulación (<code>str_replace</code>, joins) con lógica de negocio (<code>tasa &lt; 0.85 → "alerta"</code>), separa: la lógica de negocio se vuelve una función con nombre semántico.</li>
+</ol>
+
+<h3>2. Anatomía de una función bien diseñada</h3>
+
+<pre><code class="r"><span class="tok-comentario">#' Calcula la tasa de asistencia agrupada por las columnas indicadas.</span>
+<span class="tok-comentario">#'</span>
+<span class="tok-comentario">#' @param df data.frame con columnas `estado` (chr) y las columnas de agrupamiento.</span>
+<span class="tok-comentario">#' @param .by Columnas para agrupar (tidy-select).</span>
+<span class="tok-comentario">#' @param valor_presente Valor de `estado` que indica presencia. Default "P".</span>
+<span class="tok-comentario">#' @return Un tibble con las columnas de agrupamiento, `tasa` y `n`.</span>
+calcular_tasa_asistencia <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(df, .by, valor_presente <span class="tok-operador">=</span> <span class="tok-cadena">"P"</span>) {
+  <span class="tok-comentario"># Validación de entrada</span>
+  <span class="tok-palabra">if</span> (<span class="tok-operador">!</span><span class="tok-funcion">is.data.frame</span>(df)) {
+    <span class="tok-funcion">stop</span>(<span class="tok-cadena">"`df` debe ser un data.frame"</span>, call. <span class="tok-operador">=</span> <span class="tok-palabra">FALSE</span>)
+  }
+  <span class="tok-palabra">if</span> (<span class="tok-operador">!</span><span class="tok-cadena">"estado"</span> <span class="tok-operador">%in%</span> <span class="tok-funcion">names</span>(df)) {
+    <span class="tok-funcion">stop</span>(<span class="tok-cadena">"`df` debe contener la columna `estado`"</span>, call. <span class="tok-operador">=</span> <span class="tok-palabra">FALSE</span>)
+  }
+
+  df <span class="tok-pipe">|&gt;</span>
+    dplyr<span class="tok-operador">::</span><span class="tok-funcion">mutate</span>(asistio <span class="tok-operador">=</span> <span class="tok-funcion">as.integer</span>(estado <span class="tok-operador">==</span> valor_presente)) <span class="tok-pipe">|&gt;</span>
+    dplyr<span class="tok-operador">::</span><span class="tok-funcion">summarise</span>(
+      tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+      n <span class="tok-operador">=</span> dplyr<span class="tok-operador">::</span><span class="tok-funcion">n</span>(),
+      .by <span class="tok-operador">=</span> {{ .by }}
+    )
+}</code></pre>
+
+<p>Características importantes: docstring tipo roxygen2 (sirve también como ayuda en la paleta de comandos), validación temprana de entradas con <code>stop()</code>, default explícito para parámetros opcionales, uso de <code>{{ }}</code> para pasar columnas como argumentos, prefijo <code>dplyr::</code> para no depender de que el paquete esté cargado.</p>
+
+<h3>3. Embracing: <code>{{ }}</code> para columnas como argumentos</h3>
+
+<p>Una función que recibe nombres de columnas para usar dentro de dplyr necesita "abrazar" esos argumentos con <code>{{ }}</code>. Sin esto, dplyr no sabe que es un nombre de columna y lo trata como objeto del entorno global.</p>
+
+<pre><code class="r"><span class="tok-comentario"># MAL: no funciona</span>
+resumir <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(df, columna) {
+  df <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">summarise</span>(media <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(columna, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>))
+}
+<span class="tok-funcion">resumir</span>(asistencia, asistio)
+<span class="tok-comentario"># Error: object "asistio" not found</span>
+
+<span class="tok-comentario"># BIEN: con embracing</span>
+resumir <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(df, columna) {
+  df <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">summarise</span>(media <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>({{ columna }}, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>))
+}
+<span class="tok-funcion">resumir</span>(asistencia, asistio)   <span class="tok-comentario"># funciona</span>
+
+<span class="tok-comentario"># Con .by para agrupar</span>
+resumen_por_grupo <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(df, col_valor, col_grupo) {
+  df <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">summarise</span>(
+      media <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>({{ col_valor }}, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+      .by <span class="tok-operador">=</span> {{ col_grupo }}
+    )
+}
+<span class="tok-funcion">resumen_por_grupo</span>(asistencia, asistio, rbd)</code></pre>
+
+<div class="dato-clave"><strong>Regla mnemotécnica</strong>
+Si vas a usar un argumento de tu función dentro de un verbo dplyr/ggplot que normalmente acepta nombres de columna sin comillas, envuelve con <code>{{ }}</code>. Si vas a usarlo como string (ej. <code>"rbd"</code> dentro de <code>across(all_of(...))</code>), no necesita embracing.
+</div>
+
+<p>Cuando el usuario pasa un string explícitamente (no un nombre):</p>
+
+<pre><code class="r">resumir_string <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(df, columna_str) {
+  df <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">summarise</span>(media <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(.data[[columna_str]], na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>))
+}
+<span class="tok-funcion">resumir_string</span>(asistencia, <span class="tok-cadena">"asistio"</span>)   <span class="tok-comentario"># nota las comillas</span>
+
+<span class="tok-comentario"># .data[[ ]] funciona dentro de cualquier verbo dplyr para acceder</span>
+<span class="tok-comentario"># a una columna cuyo nombre está en un string.</span></code></pre>
+
+<h3>4. Validación de entradas</h3>
+
+<p>Una función robusta falla rápido y claro. Mejor un error explícito en la línea 2 que un error críptico 50 líneas adentro.</p>
+
+<pre><code class="r">calcular_tasa <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(df, columnas_grupo) {
+  <span class="tok-comentario"># Tipo correcto</span>
+  <span class="tok-funcion">stopifnot</span>(
+    <span class="tok-funcion">is.data.frame</span>(df),
+    <span class="tok-funcion">is.character</span>(columnas_grupo)
+  )
+
+  <span class="tok-comentario"># Columnas existen</span>
+  faltantes <span class="tok-operador">&lt;-</span> <span class="tok-funcion">setdiff</span>(columnas_grupo, <span class="tok-funcion">names</span>(df))
+  <span class="tok-palabra">if</span> (<span class="tok-funcion">length</span>(faltantes) <span class="tok-operador">&gt;</span> <span class="tok-numero">0</span>) {
+    <span class="tok-funcion">stop</span>(
+      <span class="tok-cadena">"Columnas faltantes: "</span>, <span class="tok-funcion">paste</span>(faltantes, collapse <span class="tok-operador">=</span> <span class="tok-cadena">", "</span>),
+      call. <span class="tok-operador">=</span> <span class="tok-palabra">FALSE</span>
+    )
+  }
+
+  <span class="tok-comentario"># Rango de valores plausible</span>
+  <span class="tok-palabra">if</span> (<span class="tok-cadena">"tasa"</span> <span class="tok-operador">%in%</span> <span class="tok-funcion">names</span>(df) <span class="tok-operador">&amp;&amp;</span> <span class="tok-funcion">any</span>(df$tasa <span class="tok-operador">&lt;</span> <span class="tok-numero">0</span> <span class="tok-operador">|</span> df$tasa <span class="tok-operador">&gt;</span> <span class="tok-numero">1</span>, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)) {
+    <span class="tok-funcion">warning</span>(<span class="tok-cadena">"Hay tasas fuera del rango [0, 1]"</span>, call. <span class="tok-operador">=</span> <span class="tok-palabra">FALSE</span>)
+  }
+
+  <span class="tok-comentario"># ... lógica de la función</span>
+}</code></pre>
+
+<p>Para mensajes con formato y colores, usa <code>cli</code>:</p>
+
+<pre><code class="r">calcular_tasa <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(df, columnas_grupo) {
+  <span class="tok-palabra">if</span> (<span class="tok-operador">!</span><span class="tok-funcion">is.data.frame</span>(df)) {
+    cli<span class="tok-operador">::</span><span class="tok-funcion">cli_abort</span>(<span class="tok-cadena">"{.arg df} debe ser un data.frame, no {.cls {class(df)[1]}}"</span>)
+  }
+  faltantes <span class="tok-operador">&lt;-</span> <span class="tok-funcion">setdiff</span>(columnas_grupo, <span class="tok-funcion">names</span>(df))
+  <span class="tok-palabra">if</span> (<span class="tok-funcion">length</span>(faltantes) <span class="tok-operador">&gt;</span> <span class="tok-numero">0</span>) {
+    cli<span class="tok-operador">::</span><span class="tok-funcion">cli_abort</span>(<span class="tok-funcion">c</span>(
+      <span class="tok-cadena">"Columnas faltantes en {.arg df}:"</span>,
+      <span class="tok-cadena">"x"</span> <span class="tok-operador">=</span> <span class="tok-cadena">"{.var {faltantes}}"</span>,
+      <span class="tok-cadena">"i"</span> <span class="tok-operador">=</span> <span class="tok-cadena">"Columnas disponibles: {.var {names(df)}}"</span>
+    ))
+  }
+}</code></pre>
+
+<h3>5. Organizar funciones en archivos</h3>
+
+<p>Convención: una carpeta <code>R/</code> en la raíz del proyecto con archivos temáticos.</p>
+
+<pre><code class="r">R<span class="tok-operador">/</span>
+├── utils.R              <span class="tok-comentario"># helpers generales (rutas, fechas, validadores)</span>
+├── funciones_tabla.R    <span class="tok-comentario"># funciones que generan flextables</span>
+├── funciones_grafico.R  <span class="tok-comentario"># generadores de ggplot</span>
+└── funciones_modelo.R   <span class="tok-comentario"># modelos estadísticos</span></code></pre>
+
+<p>En tus scripts (o al inicio del .qmd):</p>
+
+<pre><code class="r"><span class="tok-comentario"># Cargar todas las funciones del proyecto</span>
+purrr<span class="tok-operador">::</span><span class="tok-funcion">walk</span>(
+  <span class="tok-funcion">list.files</span>(here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"R"</span>), pattern <span class="tok-operador">=</span> <span class="tok-cadena">"\\.R$"</span>, full.names <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+  source
+)
+
+<span class="tok-comentario"># O explícitamente:</span>
+<span class="tok-funcion">source</span>(here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"R"</span>, <span class="tok-cadena">"utils.R"</span>))
+<span class="tok-funcion">source</span>(here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"R"</span>, <span class="tok-cadena">"funciones_tabla.R"</span>))</code></pre>
+
+<h3>6. Convenciones de nombres</h3>
+
+<ul>
+  <li>Funciones: <strong>verbo_sustantivo</strong> en snake_case minúscula: <code>calcular_tasa</code>, <code>graficar_serie</code>, <code>limpiar_excel</code>.</li>
+  <li>Variables (datos): snake_case sustantivo: <code>asistencia_2024</code>, <code>tabla_resumen</code>.</li>
+  <li>Helpers internos: prefijo <code>.</code> opcional para indicar uso privado: <code>.validar_rbd()</code>.</li>
+  <li>Constantes: MAYÚSCULAS con guión bajo: <code>MES_INICIO_ESCOLAR &lt;- 3L</code>.</li>
+</ul>
+
+<div class="aviso"><strong>No reuses nombres base</strong>
+No llames a tu función <code>filter</code>, <code>select</code>, <code>summary</code> o <code>data</code>. Vas a chocar con funciones base o de tidyverse y los errores serán crípticos. Usa prefijos: <code>filtrar_validos</code>, <code>resumir_escuela</code>.
+</div>
+
+<h3>7. Diseño de interfaces</h3>
+
+<p>Tres principios para que tus funciones sean placenteras de usar:</p>
+
+<ol>
+  <li><strong>Argumentos obligatorios primero, opcionales después.</strong> En orden de uso esperado: <code>guardar_grafico(plot, archivo, width = 8, height = 5)</code>, no al revés.</li>
+  <li><strong>Defaults que sirven para el 80% de los casos.</strong> Si el usuario casi siempre quiere <code>na.rm = TRUE</code>, ese debe ser el default.</li>
+  <li><strong>Retorno predecible.</strong> Si a veces devuelves vector y a veces tibble según los datos, la función es difícil de encadenar. Decide un tipo de retorno y conviértelo siempre.</li>
+</ol>
+
+<pre><code class="r"><span class="tok-comentario"># Ejemplo: retorno predecible</span>
+calcular_tasa <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(df, .by <span class="tok-operador">=</span> <span class="tok-palabra">NULL</span>) {
+  resultado <span class="tok-operador">&lt;-</span> df <span class="tok-pipe">|&gt;</span>
+    dplyr<span class="tok-operador">::</span><span class="tok-funcion">summarise</span>(
+      tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(<span class="tok-funcion">as.integer</span>(estado <span class="tok-operador">==</span> <span class="tok-cadena">"P"</span>), na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+      .by <span class="tok-operador">=</span> {{ .by }}
+    )
+  <span class="tok-comentario"># Garantiza tibble incluso si .by es NULL</span>
+  tibble<span class="tok-operador">::</span><span class="tok-funcion">as_tibble</span>(resultado)
+}</code></pre>
+
+<h3>8. El refactor incremental</h3>
+
+<p>Refactorizar un script de 200 líneas no se hace en un commit. Procedimiento sugerido:</p>
+
+<ol>
+  <li>Identifica un bloque repetido o con nivel de abstracción mezclado.</li>
+  <li>Extrae a una función dentro del mismo script. Verifica que el resultado del script no cambia (compara outputs antes/después).</li>
+  <li>Commit. Continúa con otro bloque.</li>
+  <li>Cuando tengas 3-5 funciones, muévelas a <code>R/utils.R</code> y reemplaza por <code>source()</code>.</li>
+  <li>Commit. Verifica de nuevo.</li>
+</ol>
+
+<p>Nunca refactorices y agregues funcionalidad en el mismo commit. Si introduces un bug, no sabrás si fue el refactor o la nueva feature.</p>
+
+<h2>Ejercicios resueltos</h2>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 1</h4>
+  <p>Toma este bloque repetitivo y extrae una función.</p>
+  <pre><code class="r"><span class="tok-comentario"># Antes: bloque repetido tres veces con cambios mínimos</span>
+tasa_marzo <span class="tok-operador">&lt;-</span> asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(mes <span class="tok-operador">==</span> <span class="tok-numero">3</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(asistio <span class="tok-operador">=</span> <span class="tok-funcion">as.integer</span>(estado <span class="tok-operador">==</span> <span class="tok-cadena">"P"</span>)) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio), .by <span class="tok-operador">=</span> rbd)
+
+tasa_abril <span class="tok-operador">&lt;-</span> asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(mes <span class="tok-operador">==</span> <span class="tok-numero">4</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(asistio <span class="tok-operador">=</span> <span class="tok-funcion">as.integer</span>(estado <span class="tok-operador">==</span> <span class="tok-cadena">"P"</span>)) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio), .by <span class="tok-operador">=</span> rbd)
+
+tasa_mayo <span class="tok-operador">&lt;-</span> asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(mes <span class="tok-operador">==</span> <span class="tok-numero">5</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(asistio <span class="tok-operador">=</span> <span class="tok-funcion">as.integer</span>(estado <span class="tok-operador">==</span> <span class="tok-cadena">"P"</span>)) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio), .by <span class="tok-operador">=</span> rbd)</code></pre>
+  <details><summary></summary>
+    <pre><code class="r">tasa_mensual <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(df, mes_objetivo) {
+  df <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">filter</span>(mes <span class="tok-operador">==</span> mes_objetivo) <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">mutate</span>(asistio <span class="tok-operador">=</span> <span class="tok-funcion">as.integer</span>(estado <span class="tok-operador">==</span> <span class="tok-cadena">"P"</span>)) <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">summarise</span>(tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>), .by <span class="tok-operador">=</span> rbd)
+}
+
+tasa_marzo <span class="tok-operador">&lt;-</span> <span class="tok-funcion">tasa_mensual</span>(asistencia, <span class="tok-numero">3</span>)
+tasa_abril <span class="tok-operador">&lt;-</span> <span class="tok-funcion">tasa_mensual</span>(asistencia, <span class="tok-numero">4</span>)
+tasa_mayo  <span class="tok-operador">&lt;-</span> <span class="tok-funcion">tasa_mensual</span>(asistencia, <span class="tok-numero">5</span>)
+
+<span class="tok-comentario"># Mejor aún: aplicada a todos los meses de una vez</span>
+todos <span class="tok-operador">&lt;-</span> purrr<span class="tok-operador">::</span><span class="tok-funcion">map</span>(<span class="tok-numero">3</span>:<span class="tok-numero">12</span>, \(m) <span class="tok-funcion">tasa_mensual</span>(asistencia, m)) <span class="tok-pipe">|&gt;</span>
+  purrr<span class="tok-operador">::</span><span class="tok-funcion">list_rbind</span>()</code></pre>
+    <p>De 21 líneas con tres copias frágiles pasamos a 5 líneas de función + 3 líneas de uso. Si después decides cambiar el cálculo (excluir días feriados, por ejemplo), tocas un solo lugar.</p>
+  </details>
+</div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 2</h4>
+  <p>Escribe una función que reciba un data.frame y una columna y devuelva un resumen con n, media, mediana y desviación. Que funcione con cualquier columna numérica.</p>
+  <details><summary></summary>
+    <pre><code class="r">resumen_columna <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(df, columna) {
+  df <span class="tok-pipe">|&gt;</span>
+    dplyr<span class="tok-operador">::</span><span class="tok-funcion">summarise</span>(
+      n      <span class="tok-operador">=</span> <span class="tok-funcion">sum</span>(<span class="tok-operador">!</span><span class="tok-funcion">is.na</span>({{ columna }})),
+      media  <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>({{ columna }}, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+      mediana <span class="tok-operador">=</span> <span class="tok-funcion">median</span>({{ columna }}, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+      sd     <span class="tok-operador">=</span> <span class="tok-funcion">sd</span>({{ columna }}, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+    )
+}
+
+<span class="tok-comentario"># Uso</span>
+<span class="tok-funcion">resumen_columna</span>(asistencia, asistio)
+<span class="tok-funcion">resumen_columna</span>(escuelas, matricula)
+
+<span class="tok-comentario"># Con grupo (versión extendida)</span>
+resumen_columna_por <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(df, columna, .by) {
+  df <span class="tok-pipe">|&gt;</span>
+    dplyr<span class="tok-operador">::</span><span class="tok-funcion">summarise</span>(
+      n      <span class="tok-operador">=</span> <span class="tok-funcion">sum</span>(<span class="tok-operador">!</span><span class="tok-funcion">is.na</span>({{ columna }})),
+      media  <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>({{ columna }}, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+      mediana <span class="tok-operador">=</span> <span class="tok-funcion">median</span>({{ columna }}, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+      sd     <span class="tok-operador">=</span> <span class="tok-funcion">sd</span>({{ columna }}, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+      .by <span class="tok-operador">=</span> {{ .by }}
+    )
+}
+
+<span class="tok-funcion">resumen_columna_por</span>(asistencia, asistio, .by <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(rbd, mes))</code></pre>
+    <p>El embracing <code>{{ }}</code> permite que pases <code>asistio</code> sin comillas, como lo harías en dplyr directamente. Las dos versiones (con y sin grupo) son intencionalmente separadas: si quisieras una sola, define <code>.by = NULL</code> como default.</p>
+  </details>
+</div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 3</h4>
+  <p>Diseña una función <code>leer_excel_validado(ruta, columnas_requeridas)</code> que lea un Excel, limpie nombres, valide columnas y reporte issues sin detener la ejecución.</p>
+  <details><summary></summary>
+    <pre><code class="r">leer_excel_validado <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(ruta, columnas_requeridas <span class="tok-operador">=</span> <span class="tok-palabra">NULL</span>) {
+  <span class="tok-palabra">if</span> (<span class="tok-operador">!</span><span class="tok-funcion">file.exists</span>(ruta)) {
+    <span class="tok-funcion">stop</span>(<span class="tok-cadena">"No existe el archivo: "</span>, ruta, call. <span class="tok-operador">=</span> <span class="tok-palabra">FALSE</span>)
+  }
+
+  df <span class="tok-operador">&lt;-</span> readxl<span class="tok-operador">::</span><span class="tok-funcion">read_excel</span>(ruta) <span class="tok-pipe">|&gt;</span>
+    janitor<span class="tok-operador">::</span><span class="tok-funcion">clean_names</span>()
+
+  <span class="tok-palabra">if</span> (<span class="tok-operador">!</span><span class="tok-funcion">is.null</span>(columnas_requeridas)) {
+    faltantes <span class="tok-operador">&lt;-</span> <span class="tok-funcion">setdiff</span>(columnas_requeridas, <span class="tok-funcion">names</span>(df))
+    <span class="tok-palabra">if</span> (<span class="tok-funcion">length</span>(faltantes) <span class="tok-operador">&gt;</span> <span class="tok-numero">0</span>) {
+      <span class="tok-funcion">warning</span>(
+        <span class="tok-cadena">"Columnas faltantes en "</span>, <span class="tok-funcion">basename</span>(ruta), <span class="tok-cadena">": "</span>,
+        <span class="tok-funcion">paste</span>(faltantes, collapse <span class="tok-operador">=</span> <span class="tok-cadena">", "</span>),
+        call. <span class="tok-operador">=</span> <span class="tok-palabra">FALSE</span>
+      )
+    }
+  }
+
+  <span class="tok-comentario"># Reportar NAs por columna</span>
+  n_na <span class="tok-operador">&lt;-</span> <span class="tok-funcion">vapply</span>(df, \(x) <span class="tok-funcion">sum</span>(<span class="tok-funcion">is.na</span>(x)), <span class="tok-funcion">integer</span>(<span class="tok-numero">1</span>))
+  cols_con_na <span class="tok-operador">&lt;-</span> n_na[n_na <span class="tok-operador">&gt;</span> <span class="tok-numero">0</span>]
+  <span class="tok-palabra">if</span> (<span class="tok-funcion">length</span>(cols_con_na) <span class="tok-operador">&gt;</span> <span class="tok-numero">0</span>) {
+    <span class="tok-funcion">message</span>(
+      <span class="tok-cadena">"NAs detectados en "</span>, <span class="tok-funcion">basename</span>(ruta), <span class="tok-cadena">":\n  "</span>,
+      <span class="tok-funcion">paste</span>(<span class="tok-funcion">names</span>(cols_con_na), cols_con_na, sep <span class="tok-operador">=</span> <span class="tok-cadena">"="</span>, collapse <span class="tok-operador">=</span> <span class="tok-cadena">", "</span>)
+    )
+  }
+
+  df
+}
+
+<span class="tok-comentario"># Uso</span>
+df <span class="tok-operador">&lt;-</span> <span class="tok-funcion">leer_excel_validado</span>(
+  here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"data"</span>, <span class="tok-cadena">"asistencia_marzo.xlsx"</span>),
+  columnas_requeridas <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"rbd"</span>, <span class="tok-cadena">"fecha"</span>, <span class="tok-cadena">"estado"</span>)
+)</code></pre>
+  </details>
+</div>
+
+<h2>Ejercicios propuestos</h2>
+
+<ol>
+  <li>Toma un script tuyo y lista los bloques repetidos. Extrae al menos dos funciones a un archivo <code>R/utils.R</code>.</li>
+  <li>Escribe una función con <code>{{ .by }}</code> que reciba columnas como argumentos. Prueba que funciona con una columna, con tres columnas, y sin agrupamiento (default <code>NULL</code>).</li>
+  <li>Investiga el paquete <code>cli</code> y reemplaza tus <code>stop()</code> y <code>warning()</code> por <code>cli::cli_abort()</code> y <code>cli::cli_warn()</code>. Compara el output visualmente.</li>
+  <li>Diseña una función <code>guardar_grafico(plot, nombre, ...)</code> que guarde un ggplot en <code>output/graficos/</code> con tus defaults preferidos (8×5 in, 300 dpi). Acepta override vía <code>...</code>.</li>
+  <li>Refactoriza una función impura que dependa de variables globales para que reciba esas variables como argumentos con defaults sensatos.</li>
+  <li>Escribe una función documentada con roxygen2 (los comentarios <code>#'</code>). Verifica que <code>?nombre_funcion</code> en Positron muestra la ayuda correctamente cuando la sourceas.</li>
+</ol>
+
+<h2>Cierre</h2>
+
+<p>Una función bien diseñada se reconoce porque al usarla no tienes que abrir su código. Su nombre, sus argumentos y su comportamiento son predecibles. El refactor incremental que enseña este módulo es el camino para llegar ahí: no escribir funciones perfectas de inmediato, sino mejorar paso a paso scripts que ya funcionan. Cuando frente a un bloque repetido tu instinto sea "esto debería ser una función con tres argumentos", el módulo está cumplido.</p>
+
+<nav class="nav-modulo">
+  <a href="08-estructura-proyectos.html" class="anterior">
+    <span class="etiqueta">Anterior</span>
+    Módulo 8 · Estructura de proyectos
+  </a>
+  <a href="10-git-para-r.html" class="siguiente">
+    <span class="etiqueta">Siguiente</span>
+    Módulo 10 · Git para proyectos R
+  </a>
+</nav>
+
+</main>
+</body>
+</html>

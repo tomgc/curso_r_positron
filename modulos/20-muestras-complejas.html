@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Módulo 20 · Muestras complejas — Curso de R y Positron</title>
+<link rel="stylesheet" href="../assets/estilos.css">
+</head>
+<body>
+<main class="contenedor">
+
+<a href="../index.html" class="volver">Volver al índice</a>
+
+<div class="modulo-meta">
+  Módulo 20 <span class="tipo opcional">Opcional</span>
+</div>
+<h1>Muestras complejas (survey)</h1>
+
+<div class="ficha">
+  <dl>
+    <dt>Objetivo</dt><dd>Hacer inferencia con diseños muestrales que incluyen pesos, estratos y conglomerados.</dd>
+    <dt>Duración</dt><dd>4 h</dd>
+    <dt>Prerrequisitos</dt><dd>Módulo 16.</dd>
+    <dt>Criterio de dominio</dt><dd>Estimar una tasa con error estándar usando un diseño SIMCE con pesos y estratos.</dd>
+    <dt>Anclaje real</dt><dd>Análisis SIMCE inferencial.</dd>
+  </dl>
+</div>
+
+<h2>Introducción</h2>
+
+<p>Este módulo es opcional. Solo lo necesitas si trabajas con datos provenientes de muestreo complejo: encuestas con estratos, conglomerados, ponderación de probabilidades de selección. SIMCE, CASEN y la mayoría de encuestas nacionales caen en esta categoría.</p>
+
+<p>Ignorar el diseño muestral lleva a errores estándar subestimados y a sobreestimar la significancia. El paquete <code>survey</code> es el estándar para inferencia correcta sobre estos datos.</p>
+
+<h2>Contenido</h2>
+
+<h3>1. Cuándo se necesita</h3>
+
+<p>Si tus datos vienen acompañados de:</p>
+<ul>
+  <li>Pesos muestrales (peso, factor_expansion, w).</li>
+  <li>Estratos (variable de estratificación: región, dependencia).</li>
+  <li>Conglomerados (PSU, primary sampling unit: la unidad muestreada en primera etapa).</li>
+</ul>
+
+<p>Entonces usas survey. Si trabajas con un censo o con datos sin diseño muestral, no.</p>
+
+<h3>2. Declarar el diseño</h3>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(survey)
+
+diseno <span class="tok-operador">&lt;-</span> <span class="tok-funcion">svydesign</span>(
+  ids     <span class="tok-operador">=</span> <span class="tok-operador">~</span> id_escuela,        <span class="tok-comentario"># conglomerados (PSU)</span>
+  strata  <span class="tok-operador">=</span> <span class="tok-operador">~</span> estrato,           <span class="tok-comentario"># variable de estratificación</span>
+  weights <span class="tok-operador">=</span> <span class="tok-operador">~</span> peso,              <span class="tok-comentario"># pesos muestrales</span>
+  data    <span class="tok-operador">=</span> datos_simce,
+  nest    <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>
+)
+
+<span class="tok-comentario"># Para SIMCE típicamente:</span>
+<span class="tok-comentario"># - ids: rbd (las escuelas son PSU)</span>
+<span class="tok-comentario"># - strata: dependencia administrativa o región</span>
+<span class="tok-comentario"># - weights: factor de expansión</span></code></pre>
+
+<h3>3. Estimaciones ponderadas</h3>
+
+<pre><code class="r"><span class="tok-comentario"># Media con error estándar correcto</span>
+<span class="tok-funcion">svymean</span>(<span class="tok-operador">~</span> puntaje_lectura, diseno, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+<span class="tok-comentario"># mean    SE</span>
+<span class="tok-comentario"># 261.4   1.8</span>
+
+<span class="tok-comentario"># Proporción</span>
+<span class="tok-funcion">svymean</span>(<span class="tok-operador">~</span> <span class="tok-funcion">I</span>(estandar <span class="tok-operador">==</span> <span class="tok-cadena">"Adecuado"</span>), diseno, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+
+<span class="tok-comentario"># Total</span>
+<span class="tok-funcion">svytotal</span>(<span class="tok-operador">~</span> matricula, diseno, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+
+<span class="tok-comentario"># Cuantiles</span>
+<span class="tok-funcion">svyquantile</span>(<span class="tok-operador">~</span> puntaje_lectura, diseno, quantiles <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">0.25</span>, <span class="tok-numero">0.5</span>, <span class="tok-numero">0.75</span>),
+            na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+
+<span class="tok-comentario"># Por subgrupo</span>
+<span class="tok-funcion">svyby</span>(<span class="tok-operador">~</span> puntaje_lectura, <span class="tok-operador">~</span> dependencia, diseno, svymean, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)</code></pre>
+
+<h3>4. Comparar grupos</h3>
+
+<pre><code class="r"><span class="tok-comentario"># T-test ponderado</span>
+<span class="tok-funcion">svyttest</span>(puntaje_lectura <span class="tok-operador">~</span> <span class="tok-funcion">I</span>(dependencia <span class="tok-operador">==</span> <span class="tok-cadena">"Particular"</span>), diseno)
+
+<span class="tok-comentario"># Chi-cuadrado</span>
+<span class="tok-funcion">svychisq</span>(<span class="tok-operador">~</span> dependencia <span class="tok-operador">+</span> estandar, diseno)
+
+<span class="tok-comentario"># Regresión</span>
+modelo <span class="tok-operador">&lt;-</span> <span class="tok-funcion">svyglm</span>(puntaje_lectura <span class="tok-operador">~</span> ive <span class="tok-operador">+</span> dependencia, diseno)
+<span class="tok-funcion">summary</span>(modelo)</code></pre>
+
+<h3>5. Comparar con análisis ingenuo</h3>
+
+<pre><code class="r"><span class="tok-comentario"># Sin diseño (incorrecto)</span>
+<span class="tok-funcion">mean</span>(datos_simce$puntaje_lectura, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+<span class="tok-funcion">sd</span>(datos_simce$puntaje_lectura, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>) <span class="tok-operador">/</span> <span class="tok-funcion">sqrt</span>(<span class="tok-funcion">nrow</span>(datos_simce))
+<span class="tok-comentario"># SE ≈ 0.4</span>
+
+<span class="tok-comentario"># Con diseño correcto</span>
+<span class="tok-funcion">svymean</span>(<span class="tok-operador">~</span> puntaje_lectura, diseno, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+<span class="tok-comentario"># SE ≈ 1.8</span>
+
+<span class="tok-comentario"># El SE correcto es 4× mayor — sin diseño, sobreestimas precisión.</span></code></pre>
+
+<h2>Ejercicios resueltos</h2>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 1</h4>
+  <p>Estima la tasa de estudiantes en estándar Adecuado para SLEP usando diseño muestral.</p>
+  <details><summary></summary>
+    <pre><code class="r"><span class="tok-funcion">library</span>(survey)
+
+diseno <span class="tok-operador">&lt;-</span> <span class="tok-funcion">svydesign</span>(
+  ids <span class="tok-operador">=</span> <span class="tok-operador">~</span> rbd,
+  strata <span class="tok-operador">=</span> <span class="tok-operador">~</span> dependencia,
+  weights <span class="tok-operador">=</span> <span class="tok-operador">~</span> factor_expansion,
+  data <span class="tok-operador">=</span> simce,
+  nest <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>
+)
+
+<span class="tok-comentario"># Subset SLEP</span>
+diseno_slep <span class="tok-operador">&lt;-</span> <span class="tok-funcion">subset</span>(diseno, slep <span class="tok-operador">==</span> <span class="tok-cadena">"Costa Central"</span>)
+
+<span class="tok-comentario"># Proporción Adecuado</span>
+prop <span class="tok-operador">&lt;-</span> <span class="tok-funcion">svymean</span>(<span class="tok-operador">~</span> <span class="tok-funcion">I</span>(estandar <span class="tok-operador">==</span> <span class="tok-cadena">"Adecuado"</span>), diseno_slep, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+prop
+<span class="tok-funcion">confint</span>(prop)</code></pre>
+  </details>
+</div>
+
+<h2>Ejercicios propuestos</h2>
+
+<ol>
+  <li>Toma un dataset SIMCE real y declara el diseño correctamente. Compara estimaciones ponderadas vs no ponderadas.</li>
+  <li>Estima proporción de estudiantes en cada estándar (Insuficiente, Elemental, Adecuado) con intervalos de confianza.</li>
+  <li>Compara SLEP vs Resto Región con <code>svyttest</code>. Compara con un <code>t.test</code> ingenuo: ¿cambia la conclusión?</li>
+  <li>Ajusta un modelo <code>svyglm</code> con IVE como predictor. Interpreta los coeficientes.</li>
+  <li>Investiga <code>srvyr</code>, un paquete que envuelve survey en sintaxis tidyverse.</li>
+</ol>
+
+<h2>Cierre</h2>
+
+<p>survey es un paquete imprescindible si haces inferencia con datos de encuesta nacional. Para análisis descriptivos de tus propios datos (censales en SLEP) probablemente no lo necesitas. Cuando lo uses, recuerda: el SE correcto será mayor que el ingenuo, lo que reduce significancias pero refleja la incertidumbre real del muestreo.</p>
+
+<nav class="nav-modulo">
+  <a href="19-cohortes-series.html" class="anterior">
+    <span class="etiqueta">Anterior</span>
+    Módulo 19 · Cohortes
+  </a>
+  <a href="21-shiny-fundamentos.html" class="siguiente">
+    <span class="etiqueta">Siguiente</span>
+    Módulo 21 · Shiny fundamentos
+  </a>
+</nav>
+
+</main>
+</body>
+</html>

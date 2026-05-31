@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Módulo 6 · dplyr en profundidad — Curso de R y Positron</title>
+<link rel="stylesheet" href="../assets/estilos.css">
+</head>
+<body>
+<main class="contenedor">
+
+<a href="../index.html" class="volver">Volver al índice</a>
+
+<div class="modulo-meta">
+  Módulo 6 <span class="tipo">Fundamental</span>
+</div>
+<h1>dplyr: transformación tabular en profundidad</h1>
+
+<div class="ficha">
+  <dl>
+    <dt>Objetivo</dt><dd>Dominar los verbos centrales de dplyr y su semántica de agrupamiento.</dd>
+    <dt>Duración</dt><dd>8 h</dd>
+    <dt>Prerrequisitos</dt><dd>Módulo 5.</dd>
+    <dt>Criterio de dominio</dt><dd>Reproducir desde cero el pipeline de la pregunta 1 de calibración explicando cada paso.</dd>
+    <dt>Anclaje real</dt><dd>Bloques de transformación en funciones_tabla.R de tus minutas.</dd>
+  </dl>
+</div>
+
+<h2>Introducción</h2>
+
+<p>Este es el módulo más extenso y el que más rendimiento te dará a corto plazo. dplyr no es "una librería más": es el lenguaje cotidiano de transformación de datos en R moderno. Su gran fortaleza —la evaluación no estándar (NSE) que te permite escribir <code>filter(df, comuna == "Viña")</code> sin <code>$</code>— es también la fuente de la mayoría de las confusiones cuando programas funciones con dplyr adentro (módulo 9).</p>
+
+<p>El énfasis aquí está en entender cómo dplyr piensa en grupos. <code>.by</code> reemplaza a <code>group_by()</code> en código moderno y es más predecible. Aprende <code>.by</code> primero; <code>group_by</code> después como conocimiento histórico para leer código legacy.</p>
+
+<h2>Contenido</h2>
+
+<h3>1. filter: seleccionar filas</h3>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(dplyr)
+
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(anio <span class="tok-operador">==</span> <span class="tok-numero">2024</span>)
+
+<span class="tok-comentario"># Condiciones múltiples se combinan con AND implícito (coma)</span>
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(anio <span class="tok-operador">==</span> <span class="tok-numero">2024</span>, mes <span class="tok-operador">%in%</span> <span class="tok-numero">3</span>:<span class="tok-numero">12</span>, <span class="tok-operador">!</span><span class="tok-funcion">is.na</span>(estado))
+
+<span class="tok-comentario"># OR explícito</span>
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(estado <span class="tok-operador">==</span> <span class="tok-cadena">"P"</span> <span class="tok-operador">|</span> estado <span class="tok-operador">==</span> <span class="tok-cadena">"A"</span>)
+
+<span class="tok-comentario"># Equivalente más legible</span>
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(estado <span class="tok-operador">%in%</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"P"</span>, <span class="tok-cadena">"A"</span>))
+
+<span class="tok-comentario"># Sobre múltiples columnas con if_any / if_all</span>
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(<span class="tok-funcion">if_any</span>(<span class="tok-funcion">c</span>(rbd, fecha, estado), is.na))   <span class="tok-comentario"># filas con AL MENOS un NA</span>
+
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(<span class="tok-funcion">if_all</span>(<span class="tok-funcion">c</span>(rbd, fecha, estado), \(x) <span class="tok-operador">!</span><span class="tok-funcion">is.na</span>(x)))  <span class="tok-comentario"># filas COMPLETAS</span></code></pre>
+
+<div class="aviso"><strong>Trampa con NA</strong>
+En <code>filter()</code>, las filas donde la condición evalúa a <code>NA</code> se eliminan. Si filtras <code>filter(df, x &gt; 5)</code> y <code>x</code> tiene NAs, esas filas desaparecen sin advertencia. Si quieres conservarlas: <code>filter(df, is.na(x) | x &gt; 5)</code>. Diagnóstico previo: <code>sum(is.na(df$x))</code> antes de filtrar.
+</div>
+
+<h3>2. mutate: crear y modificar columnas</h3>
+
+<pre><code class="r">asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(
+    asistio <span class="tok-operador">=</span> <span class="tok-funcion">as.integer</span>(estado <span class="tok-operador">==</span> <span class="tok-cadena">"P"</span>),
+    fin_de_semana <span class="tok-operador">=</span> lubridate<span class="tok-operador">::</span><span class="tok-funcion">wday</span>(fecha, week_start <span class="tok-operador">=</span> <span class="tok-numero">1</span>) <span class="tok-operador">&gt;=</span> <span class="tok-numero">6</span>,
+    mes_nombre <span class="tok-operador">=</span> lubridate<span class="tok-operador">::</span><span class="tok-funcion">month</span>(fecha, label <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+  )
+
+<span class="tok-comentario"># Múltiples columnas con la misma transformación</span>
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(<span class="tok-funcion">across</span>(<span class="tok-funcion">c</span>(rbd, anio, mes), as.integer))
+
+<span class="tok-comentario"># Modificar todas las columnas character a minúscula</span>
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(<span class="tok-funcion">across</span>(<span class="tok-funcion">where</span>(is.character), tolower))
+
+<span class="tok-comentario"># Crear varias columnas de estadísticos con una sintaxis</span>
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(<span class="tok-funcion">across</span>(<span class="tok-funcion">c</span>(asistio, atrasos), <span class="tok-funcion">list</span>(z <span class="tok-operador">=</span> scale), .names <span class="tok-operador">=</span> <span class="tok-cadena">"{.col}_{.fn}"</span>))</code></pre>
+
+<div class="dato-clave"><strong>mutate es secuencial</strong>
+Cada nueva columna puede usar las recién creadas en el mismo <code>mutate()</code>: <code>mutate(asistio = as.integer(estado == "P"), pct_asistio = asistio * 100)</code> funciona. Esto te permite construir cadenas dentro de un solo verbo en lugar de encadenar varios mutate.
+</div>
+
+<h3>3. .by: la nueva forma de agrupar</h3>
+
+<p>Históricamente se agrupaba con <code>group_by()</code>, que dejaba un grupo "pegado" al data.frame y obligaba a recordar <code>ungroup()</code>. Desde dplyr 1.1, el argumento <code>.by</code> en <code>mutate</code>, <code>summarise</code>, <code>filter</code> y <code>slice_*</code> aplica un grupo solo para esa operación, sin efectos persistentes.</p>
+
+<pre><code class="r"><span class="tok-comentario"># Forma moderna (preferida)</span>
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(
+    tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+    .by <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(rbd, mes)
+  )
+
+<span class="tok-comentario"># Equivale a esto (forma antigua, propensa a olvidos de ungroup)</span>
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">group_by</span>(rbd, mes) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">ungroup</span>()</code></pre>
+
+<p>En <code>mutate</code> con <code>.by</code>, calculas un valor por grupo pero lo asignas a cada fila del grupo (operación "windowed"):</p>
+
+<pre><code class="r"><span class="tok-comentario"># Promedio del rbd pegado a cada fila</span>
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(prom_rbd <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>), .by <span class="tok-operador">=</span> rbd)
+
+<span class="tok-comentario"># Útil para comparar fila vs grupo</span>
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(
+    prom_rbd <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+    diff_vs_rbd <span class="tok-operador">=</span> asistio <span class="tok-operador">-</span> prom_rbd,
+    .by <span class="tok-operador">=</span> rbd
+  )
+
+<span class="tok-comentario"># Ranking dentro de cada comuna</span>
+escuelas <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(rank_matricula <span class="tok-operador">=</span> <span class="tok-funcion">rank</span>(<span class="tok-funcion">desc</span>(matricula)), .by <span class="tok-operador">=</span> comuna)</code></pre>
+
+<h3>4. summarise: colapsar a una fila por grupo</h3>
+
+<pre><code class="r">asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(
+    n           <span class="tok-operador">=</span> <span class="tok-funcion">n</span>(),
+    n_validos   <span class="tok-operador">=</span> <span class="tok-funcion">sum</span>(<span class="tok-operador">!</span><span class="tok-funcion">is.na</span>(asistio)),
+    tasa        <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+    sd          <span class="tok-operador">=</span> <span class="tok-funcion">sd</span>(asistio, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+    .by <span class="tok-operador">=</span> rbd
+  )
+
+<span class="tok-comentario"># Aplicar la misma función a varias columnas</span>
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(
+    <span class="tok-funcion">across</span>(<span class="tok-funcion">c</span>(matricula, asistio), mean, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+    .by <span class="tok-operador">=</span> comuna
+  )
+
+<span class="tok-comentario"># Múltiples funciones por columna</span>
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(
+    <span class="tok-funcion">across</span>(asistio, <span class="tok-funcion">list</span>(prom <span class="tok-operador">=</span> mean, sd <span class="tok-operador">=</span> sd, n <span class="tok-operador">=</span> length), na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+    .by <span class="tok-operador">=</span> comuna
+  )
+
+<span class="tok-comentario"># Sin .by ni group_by: una sola fila resumen</span>
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(tasa_total <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>))</code></pre>
+
+<h3>5. select y rename</h3>
+
+<pre><code class="r"><span class="tok-comentario"># Selección por nombre</span>
+asistencia <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">select</span>(rbd, fecha, estado)
+
+<span class="tok-comentario"># Selección por rango</span>
+asistencia <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">select</span>(rbd:fecha)
+
+<span class="tok-comentario"># Selección negativa</span>
+asistencia <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">select</span>(<span class="tok-operador">-</span><span class="tok-funcion">c</span>(observaciones, fuente))
+
+<span class="tok-comentario"># Selección por patrón</span>
+asistencia <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">select</span>(<span class="tok-funcion">starts_with</span>(<span class="tok-cadena">"fecha"</span>))
+asistencia <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">select</span>(<span class="tok-funcion">ends_with</span>(<span class="tok-cadena">"_pct"</span>))
+asistencia <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">select</span>(<span class="tok-funcion">contains</span>(<span class="tok-cadena">"asistencia"</span>))
+asistencia <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">select</span>(<span class="tok-funcion">matches</span>(<span class="tok-cadena">"^var[0-9]+$"</span>))
+asistencia <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">select</span>(<span class="tok-funcion">where</span>(is.numeric))
+
+<span class="tok-comentario"># Renombrar dentro de select</span>
+asistencia <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">select</span>(escuela_id <span class="tok-operador">=</span> rbd, fecha, presente <span class="tok-operador">=</span> asistio)
+
+<span class="tok-comentario"># Renombrar sin filtrar columnas</span>
+asistencia <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">rename</span>(escuela_id <span class="tok-operador">=</span> rbd)
+
+<span class="tok-comentario"># Renombrar masivo</span>
+asistencia <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">rename_with</span>(tolower)
+asistencia <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">rename_with</span>(\(x) <span class="tok-funcion">gsub</span>(<span class="tok-cadena">"\\."</span>, <span class="tok-cadena">"_"</span>, x))</code></pre>
+
+<h3>6. Joins: combinar tablas</h3>
+
+<table>
+<thead><tr><th>Función</th><th>Devuelve filas que…</th></tr></thead>
+<tbody>
+<tr><td><code>inner_join(x, y)</code></td><td>aparecen en x Y en y</td></tr>
+<tr><td><code>left_join(x, y)</code></td><td>aparecen en x (con NA si no hay match en y)</td></tr>
+<tr><td><code>right_join(x, y)</code></td><td>aparecen en y</td></tr>
+<tr><td><code>full_join(x, y)</code></td><td>aparecen en cualquiera de las dos</td></tr>
+<tr><td><code>semi_join(x, y)</code></td><td>aparecen en x y tienen match en y (no agrega columnas)</td></tr>
+<tr><td><code>anti_join(x, y)</code></td><td>aparecen en x y NO tienen match en y</td></tr>
+</tbody>
+</table>
+
+<pre><code class="r">escuelas <span class="tok-operador">&lt;-</span> <span class="tok-funcion">tibble</span>(
+  rbd <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">1</span>, <span class="tok-numero">2</span>, <span class="tok-numero">3</span>),
+  nombre <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"Escuela A"</span>, <span class="tok-cadena">"Escuela B"</span>, <span class="tok-cadena">"Escuela C"</span>),
+  comuna <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"Viña"</span>, <span class="tok-cadena">"Concón"</span>, <span class="tok-cadena">"Viña"</span>)
+)
+
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">left_join</span>(escuelas, by <span class="tok-operador">=</span> <span class="tok-cadena">"rbd"</span>)
+
+<span class="tok-comentario"># Joins por múltiples columnas</span>
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">left_join</span>(metas, by <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"rbd"</span>, <span class="tok-cadena">"anio"</span>))
+
+<span class="tok-comentario"># Cuando las columnas se llaman distinto</span>
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">left_join</span>(escuelas, by <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"rbd_escuela"</span> <span class="tok-operador">=</span> <span class="tok-cadena">"rbd"</span>))
+
+<span class="tok-comentario"># Verificar joins: ¿cuántos NAs aparecieron por falta de match?</span>
+resultado <span class="tok-operador">&lt;-</span> asistencia <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">left_join</span>(escuelas, by <span class="tok-operador">=</span> <span class="tok-cadena">"rbd"</span>)
+<span class="tok-funcion">sum</span>(<span class="tok-funcion">is.na</span>(resultado$nombre))   <span class="tok-comentario"># filas de asistencia sin match</span></code></pre>
+
+<div class="aviso"><strong>Joins peligrosos</strong>
+Si la llave del lado derecho tiene duplicados, el join <strong>multiplica filas</strong>. Una escuela duplicada en el catálogo significa que cada registro de asistencia para esa escuela aparecerá dos veces en el resultado. Verifica antes:
+<pre><code class="r">escuelas <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">count</span>(rbd) <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">filter</span>(n <span class="tok-operador">&gt;</span> <span class="tok-numero">1</span>)
+<span class="tok-comentario"># Si esto devuelve filas, tienes duplicados</span></code></pre>
+Desde dplyr 1.1 puedes ser explícito sobre la cardinalidad esperada:
+<pre><code class="r"><span class="tok-funcion">left_join</span>(asistencia, escuelas, by <span class="tok-operador">=</span> <span class="tok-cadena">"rbd"</span>, relationship <span class="tok-operador">=</span> <span class="tok-cadena">"many-to-one"</span>)
+<span class="tok-comentario"># Falla con error si la relación no es many-to-one</span></code></pre>
+</div>
+
+<h3>7. slice_*: filas específicas dentro de grupos</h3>
+
+<pre><code class="r"><span class="tok-comentario"># Top 5 escuelas por matrícula</span>
+escuelas <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">slice_max</span>(matricula, n <span class="tok-operador">=</span> <span class="tok-numero">5</span>)
+
+<span class="tok-comentario"># Bottom 3</span>
+escuelas <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">slice_min</span>(matricula, n <span class="tok-operador">=</span> <span class="tok-numero">3</span>)
+
+<span class="tok-comentario"># 5 filas al azar</span>
+escuelas <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">slice_sample</span>(n <span class="tok-operador">=</span> <span class="tok-numero">5</span>)
+
+<span class="tok-comentario"># Top 1 por comuna</span>
+escuelas <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">slice_max</span>(matricula, n <span class="tok-operador">=</span> <span class="tok-numero">1</span>, by <span class="tok-operador">=</span> comuna)
+
+<span class="tok-comentario"># Primera fila de cada grupo</span>
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">slice_head</span>(n <span class="tok-operador">=</span> <span class="tok-numero">1</span>, by <span class="tok-operador">=</span> rbd)
+
+<span class="tok-comentario"># Última observación de cada estudiante en el año</span>
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">arrange</span>(fecha) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">slice_tail</span>(n <span class="tok-operador">=</span> <span class="tok-numero">1</span>, by <span class="tok-operador">=</span> id_estudiante)</code></pre>
+
+<h3>8. arrange: ordenar</h3>
+
+<pre><code class="r"><span class="tok-comentario"># Ascendente por defecto</span>
+escuelas <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">arrange</span>(matricula)
+
+<span class="tok-comentario"># Descendente</span>
+escuelas <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">arrange</span>(<span class="tok-funcion">desc</span>(matricula))
+
+<span class="tok-comentario"># Múltiples criterios</span>
+escuelas <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">arrange</span>(comuna, <span class="tok-funcion">desc</span>(matricula))
+
+<span class="tok-comentario"># Con NAs explícitos al final (por defecto van al final ya)</span>
+escuelas <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">arrange</span>(<span class="tok-funcion">desc</span>(matricula), .by_group <span class="tok-operador">=</span> <span class="tok-palabra">FALSE</span>)</code></pre>
+
+<h3>9. count y tally: atajos para conteos</h3>
+
+<pre><code class="r"><span class="tok-comentario"># count(x) equivale a summarise(n = n(), .by = x)</span>
+asistencia <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">count</span>(estado)
+<span class="tok-comentario"># Equivalente a:</span>
+asistencia <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">summarise</span>(n <span class="tok-operador">=</span> <span class="tok-funcion">n</span>(), .by <span class="tok-operador">=</span> estado)
+
+<span class="tok-comentario"># Útil con sort = TRUE</span>
+asistencia <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">count</span>(estado, sort <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+
+<span class="tok-comentario"># Múltiples columnas</span>
+asistencia <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">count</span>(rbd, mes, sort <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)</code></pre>
+
+<h3>10. Síntesis: el pipeline de la calibración</h3>
+
+<p>Volviendo a la pregunta 1 de calibración, ahora deberías poder explicar cada línea:</p>
+
+<pre><code class="r">asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(anio <span class="tok-operador">==</span> <span class="tok-numero">2024</span>, estado <span class="tok-operador">%in%</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"P"</span>, <span class="tok-cadena">"A"</span>)) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(asistio <span class="tok-operador">=</span> <span class="tok-funcion">as.integer</span>(estado <span class="tok-operador">==</span> <span class="tok-cadena">"P"</span>)) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(
+    tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio),
+    n <span class="tok-operador">=</span> <span class="tok-funcion">n</span>(),
+    .by <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(rbd, mes)
+  ) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">arrange</span>(rbd, <span class="tok-funcion">desc</span>(tasa))</code></pre>
+
+<p>Paso a paso:</p>
+
+<ol>
+  <li><code>asistencia</code>: tibble de entrada con columnas rbd, fecha, anio, mes, estado.</li>
+  <li><code>filter(anio == 2024, estado %in% c("P", "A"))</code>: conserva solo registros del año 2024 donde estado es "P" o "A". Las filas con estado NA o "F", "J" se eliminan.</li>
+  <li><code>mutate(asistio = as.integer(estado == "P"))</code>: crea columna binaria 1 si estado es "P", 0 si es "A".</li>
+  <li><code>summarise(tasa = mean(asistio), n = n(), .by = c(rbd, mes))</code>: por cada combinación escuela-mes, calcula tasa promedio de asistencia y conteo de registros. Output: una fila por par rbd-mes.</li>
+  <li><code>arrange(rbd, desc(tasa))</code>: ordena primero por escuela ascendente, dentro de cada escuela por tasa descendente.</li>
+</ol>
+
+<p>Output final: un tibble con cuatro columnas (rbd, mes, tasa, n) y una fila por cada par escuela-mes con datos válidos. Aproximadamente <code>73 escuelas × 10 meses ≈ 730 filas</code> en el caso real.</p>
+
+<h2>Ejercicios resueltos</h2>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 1</h4>
+  <p>Tienes <code>asistencia</code> (rbd, fecha, estado) y <code>escuelas</code> (rbd, nombre, comuna). Construye un tibble con: nombre de escuela, comuna, tasa de asistencia 2024.</p>
+  <details><summary></summary>
+    <pre><code class="r">asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(lubridate<span class="tok-operador">::</span><span class="tok-funcion">year</span>(fecha) <span class="tok-operador">==</span> <span class="tok-numero">2024</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(asistio <span class="tok-operador">=</span> <span class="tok-funcion">as.integer</span>(estado <span class="tok-operador">==</span> <span class="tok-cadena">"P"</span>)) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(
+    tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+    .by <span class="tok-operador">=</span> rbd
+  ) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">left_join</span>(escuelas, by <span class="tok-operador">=</span> <span class="tok-cadena">"rbd"</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">select</span>(nombre, comuna, tasa) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">arrange</span>(comuna, <span class="tok-funcion">desc</span>(tasa))</code></pre>
+    <p>Orden de operaciones importante: agrupas y resumes antes de joinear. Si joineas primero, mueves columnas adicionales a través del resumen sin necesidad y haces más lento el cálculo.</p>
+  </details>
+</div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 2</h4>
+  <p>Identifica las 3 peores escuelas en tasa de asistencia <strong>por cada comuna</strong>.</p>
+  <details><summary></summary>
+    <pre><code class="r">asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(asistio <span class="tok-operador">=</span> <span class="tok-funcion">as.integer</span>(estado <span class="tok-operador">==</span> <span class="tok-cadena">"P"</span>)) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>), .by <span class="tok-operador">=</span> rbd) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">left_join</span>(escuelas, by <span class="tok-operador">=</span> <span class="tok-cadena">"rbd"</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">slice_min</span>(tasa, n <span class="tok-operador">=</span> <span class="tok-numero">3</span>, by <span class="tok-operador">=</span> comuna) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">arrange</span>(comuna, tasa)</code></pre>
+    <p><code>slice_min(..., by = comuna)</code> aplica el "bottom 3" dentro de cada comuna en una sola operación. Sin el <code>by</code>, te daría las 3 peores globales.</p>
+  </details>
+</div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 3</h4>
+  <p>Para cada escuela, calcula la diferencia entre su tasa y el promedio de su comuna.</p>
+  <details><summary></summary>
+    <pre><code class="r">asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(asistio <span class="tok-operador">=</span> <span class="tok-funcion">as.integer</span>(estado <span class="tok-operador">==</span> <span class="tok-cadena">"P"</span>)) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(tasa_escuela <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>), .by <span class="tok-operador">=</span> rbd) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">left_join</span>(escuelas, by <span class="tok-operador">=</span> <span class="tok-cadena">"rbd"</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(
+    tasa_comuna <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(tasa_escuela, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+    diff <span class="tok-operador">=</span> tasa_escuela <span class="tok-operador">-</span> tasa_comuna,
+    .by <span class="tok-operador">=</span> comuna
+  ) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">arrange</span>(comuna, diff)</code></pre>
+    <p>Patrón clave: <code>summarise</code> colapsa a tasa por escuela, luego <code>mutate(..., .by = comuna)</code> pega el promedio comunal a cada escuela sin colapsar. Es una ventana, no un resumen.</p>
+  </details>
+</div>
+
+<h2>Ejercicios propuestos</h2>
+
+<ol>
+  <li>Construye una tabla con: comuna, cantidad de escuelas, matrícula total, tasa promedio ponderada por matrícula. Pista: <code>weighted.mean()</code>.</li>
+  <li>Detecta escuelas con datos sospechosos: tasa de asistencia &lt; 50% o &gt; 99%. Devuelve la lista con nombre, comuna y la tasa observada.</li>
+  <li>Crea una columna que clasifique cada mes como "alto", "medio" o "bajo" según la mediana de asistencia del mes (no global). Usa <code>case_when()</code> con <code>.by = mes</code> dentro de mutate.</li>
+  <li>Para cada estudiante, calcula el porcentaje de asistencia por mes. Luego calcula cuántos estudiantes tienen más de 3 meses bajo 85%. Pista: una variable de "mes problemático" que luego sumas.</li>
+  <li>Compara las tasas de asistencia 2023 vs 2024 por escuela. Usa <code>pivot_wider</code> (módulo 7) o agrupa por rbd con dos columnas de tasa. Devuelve solo escuelas que empeoraron.</li>
+  <li>Audita un join: dado <code>asistencia</code> y <code>escuelas</code>, encuentra los rbd que están en asistencia pero no en escuelas (datos huérfanos) y viceversa (escuelas sin asistencia registrada). Pista: <code>anti_join</code>.</li>
+</ol>
+
+<h2>Cierre</h2>
+
+<p>dplyr es vasto pero los siete verbos centrales (filter, mutate, summarise, select, arrange, join, slice) cubren el 90% de tu trabajo diario. La habilidad real no es memorizar argumentos: es <strong>ver el problema</strong> y elegir la composición correcta. Si frente a "tasa de asistencia por comuna" tu mente ya arma el pipeline filter → mutate → summarise → join → arrange antes de tocar el teclado, el módulo está cumplido.</p>
+
+<nav class="nav-modulo">
+  <a href="05-pipe-nativo.html" class="anterior">
+    <span class="etiqueta">Anterior</span>
+    Módulo 5 · El pipe nativo
+  </a>
+  <a href="07-tidyr-limpieza.html" class="siguiente">
+    <span class="etiqueta">Siguiente</span>
+    Módulo 7 · tidyr y limpieza
+  </a>
+</nav>
+
+</main>
+</body>
+</html>

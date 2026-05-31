@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Módulo 11 · Auditoría y refactoring — Curso de R y Positron</title>
+<link rel="stylesheet" href="../assets/estilos.css">
+</head>
+<body>
+<main class="contenedor">
+
+<a href="../index.html" class="volver">Volver al índice</a>
+
+<div class="modulo-meta">
+  Módulo 11 <span class="tipo">Fundamental</span>
+</div>
+<h1>Auditoría y refactoring de código R</h1>
+
+<div class="ficha">
+  <dl>
+    <dt>Objetivo</dt><dd>Detectar antipatrones y reescribir con criterio sin romper resultados.</dd>
+    <dt>Duración</dt><dd>5 h</dd>
+    <dt>Prerrequisitos</dt><dd>Módulo 9.</dd>
+    <dt>Criterio de dominio</dt><dd>Auditar formalmente un script externo y entregar una minuta de issues priorizados.</dd>
+    <dt>Anclaje real</dt><dd>La auditoría v27→v29 de tu minuta de asistencia.</dd>
+  </dl>
+</div>
+
+<h2>Introducción</h2>
+
+<p>Auditar código es una habilidad distinta a escribirlo. Implica leer con desconfianza, identificar fragilidades y proponer cambios mínimos con máximo beneficio. La habilidad central es <strong>priorizar</strong>: no todos los issues son iguales, y refactorizar sin criterio puede romper más de lo que arregla.</p>
+
+<p>Este módulo te entrega una metodología de auditoría replicable, un catálogo de antipatrones comunes, y herramientas (lintr, styler) para hacerlo sistemático. Cierra la Fase 2 del curso: con esto puedes diseñar proyectos nuevos y auditar los que ya existen.</p>
+
+<h2>Contenido</h2>
+
+<h3>1. Metodología en cinco pasos</h3>
+
+<ol>
+  <li><strong>Ejecutar limpio.</strong> Abre el proyecto en sesión nueva, restaura paquetes (<code>renv::restore()</code>), corre el pipeline completo. Documenta qué falla o requiere intervención manual.</li>
+  <li><strong>Mapear estructura.</strong> Lista archivos, líneas, dependencias entre scripts. Identifica qué scripts dependen de qué.</li>
+  <li><strong>Leer en frío.</strong> Recorre cada archivo de principio a fin. Anota dudas, repeticiones, magic numbers, comentarios obsoletos. No corrijas todavía.</li>
+  <li><strong>Clasificar issues.</strong> Categoriza cada hallazgo según severidad (ver sección 4).</li>
+  <li><strong>Refactor incremental.</strong> Empieza por bloqueantes. Cada cambio: commit pequeño, ejecutar pipeline, validar output. Nunca refactorices y agregues features en el mismo commit.</li>
+</ol>
+
+<h3>2. Catálogo de antipatrones tidyverse</h3>
+
+<table>
+<thead><tr><th>Antipatrón</th><th>Por qué importa</th><th>Solución</th></tr></thead>
+<tbody>
+<tr><td><code>group_by()</code> sin <code>ungroup()</code></td><td>Operaciones posteriores se aplican por grupo silenciosamente</td><td>Usar <code>.by</code> en cada verbo, o <code>ungroup()</code> explícito</td></tr>
+<tr><td>Múltiples <code>filter()</code> seguidos</td><td>Más lento y menos legible</td><td>Combinar en uno: <code>filter(a, b, c)</code></td></tr>
+<tr><td><code>mutate(x = ifelse(...))</code> anidados</td><td>Difícil de leer y mantener</td><td><code>case_when()</code></td></tr>
+<tr><td>Magic numbers (3, 0.85, "2024")</td><td>Si cambian, hay que buscar en todo el código</td><td>Constantes nombradas al inicio del archivo</td></tr>
+<tr><td><code>rbind()</code> en loop</td><td>O(n²) en memoria, lento</td><td><code>map_dfr()</code> o <code>list_rbind()</code></td></tr>
+<tr><td><code>for</code> + <code>assign()</code> sobre vectores</td><td>Anti-idiomático en R</td><td>Vectorización o <code>map()</code></td></tr>
+<tr><td>Variables globales mutadas dentro de funciones</td><td>Función impura, irreproducible</td><td>Argumentos explícitos + return</td></tr>
+<tr><td><code>library()</code> dispersos en el archivo</td><td>Dependencias ocultas</td><td>Todos los <code>library()</code> al inicio</td></tr>
+<tr><td>Encadenar <code>summarise()</code> y olvidar que dejó grupo</td><td>Bugs sutiles con dplyr antiguo</td><td>Migrar a <code>.by</code></td></tr>
+<tr><td>Rutas absolutas o <code>setwd()</code></td><td>El proyecto solo funciona en una máquina</td><td><code>here::here()</code></td></tr>
+</tbody>
+</table>
+
+<pre><code class="r"><span class="tok-comentario"># Antes: ifelse anidado</span>
+df <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(categoria <span class="tok-operador">=</span> <span class="tok-funcion">ifelse</span>(tasa <span class="tok-operador">&lt;</span> <span class="tok-numero">0.7</span>, <span class="tok-cadena">"bajo"</span>,
+                     <span class="tok-funcion">ifelse</span>(tasa <span class="tok-operador">&lt;</span> <span class="tok-numero">0.85</span>, <span class="tok-cadena">"medio"</span>, <span class="tok-cadena">"alto"</span>)))
+
+<span class="tok-comentario"># Después: case_when</span>
+df <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(categoria <span class="tok-operador">=</span> <span class="tok-funcion">case_when</span>(
+    tasa <span class="tok-operador">&lt;</span> <span class="tok-numero">0.70</span> <span class="tok-operador">~</span> <span class="tok-cadena">"bajo"</span>,
+    tasa <span class="tok-operador">&lt;</span> <span class="tok-numero">0.85</span> <span class="tok-operador">~</span> <span class="tok-cadena">"medio"</span>,
+    <span class="tok-palabra">TRUE</span>        <span class="tok-operador">~</span> <span class="tok-cadena">"alto"</span>
+  ))
+
+<span class="tok-comentario"># Antes: rbind en loop</span>
+resultado <span class="tok-operador">&lt;-</span> <span class="tok-funcion">data.frame</span>()
+<span class="tok-palabra">for</span> (archivo <span class="tok-palabra">in</span> archivos) {
+  df <span class="tok-operador">&lt;-</span> <span class="tok-funcion">read_csv</span>(archivo)
+  resultado <span class="tok-operador">&lt;-</span> <span class="tok-funcion">rbind</span>(resultado, df)   <span class="tok-comentario"># O(n²)</span>
+}
+
+<span class="tok-comentario"># Después: map_dfr</span>
+resultado <span class="tok-operador">&lt;-</span> <span class="tok-funcion">map_dfr</span>(archivos, read_csv)</code></pre>
+
+<h3>3. Magic numbers y constantes nombradas</h3>
+
+<p>Un magic number es un valor literal sin contexto: <code>0.85</code>, <code>3</code>, <code>"2024"</code>. Si se repite, cada copia es un riesgo. Si necesita actualizarse, debes buscarlo en todo el código.</p>
+
+<pre><code class="r"><span class="tok-comentario"># Antes</span>
+df <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(mes <span class="tok-operador">&gt;=</span> <span class="tok-numero">3</span>, mes <span class="tok-operador">&lt;=</span> <span class="tok-numero">12</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(alerta <span class="tok-operador">=</span> <span class="tok-funcion">if_else</span>(tasa <span class="tok-operador">&lt;</span> <span class="tok-numero">0.85</span>, <span class="tok-palabra">TRUE</span>, <span class="tok-palabra">FALSE</span>))
+
+<span class="tok-palabra">if</span> (<span class="tok-funcion">sum</span>(df$matricula) <span class="tok-operador">&gt;</span> <span class="tok-numero">20000</span>) {
+  <span class="tok-funcion">warning</span>(<span class="tok-cadena">"Matrícula superior a 20.000"</span>)
+}
+
+<span class="tok-comentario"># Después</span>
+MES_INICIO_ESCOLAR <span class="tok-operador">&lt;-</span> <span class="tok-numero">3L</span>
+MES_FIN_ESCOLAR    <span class="tok-operador">&lt;-</span> <span class="tok-numero">12L</span>
+UMBRAL_ALERTA      <span class="tok-operador">&lt;-</span> <span class="tok-numero">0.85</span>
+MATRICULA_MAX_SLEP <span class="tok-operador">&lt;-</span> <span class="tok-numero">20000L</span>
+
+df <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(mes <span class="tok-operador">&gt;=</span> MES_INICIO_ESCOLAR, mes <span class="tok-operador">&lt;=</span> MES_FIN_ESCOLAR) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(alerta <span class="tok-operador">=</span> tasa <span class="tok-operador">&lt;</span> UMBRAL_ALERTA)
+
+<span class="tok-palabra">if</span> (<span class="tok-funcion">sum</span>(df$matricula) <span class="tok-operador">&gt;</span> MATRICULA_MAX_SLEP) {
+  <span class="tok-funcion">warning</span>(<span class="tok-cadena">"Matrícula superior a "</span>, MATRICULA_MAX_SLEP)
+}</code></pre>
+
+<div class="dato-clave"><strong>Dónde van las constantes</strong>
+En tu pipeline de asistencia ya tienes este patrón con <code>MES_INICIO_ESCOLAR &lt;- 3L</code>. Idealmente vivirían en <code>R/constantes.R</code> sourceado al inicio. Una sola fuente de verdad: cuando el Ministerio mueva el año escolar a febrero, cambias una línea.
+</div>
+
+<h3>4. Clasificación de severidad</h3>
+
+<p>Frente a un repo con 30 issues, necesitas criterio para decidir qué arreglar primero.</p>
+
+<table>
+<thead><tr><th>Severidad</th><th>Definición</th><th>Ejemplos</th></tr></thead>
+<tbody>
+<tr><td><strong>Bloqueante</strong></td><td>Resultados incorrectos o pipeline no corre</td><td>Bug que afecta cálculo de tasa; ruta hardcoded que falla en otra máquina; encoding roto en lectura</td></tr>
+<tr><td><strong>Grave</strong></td><td>Alta fragilidad, bajo costo de arreglar</td><td>Falta validación de NAs; <code>setwd()</code>; sin <code>.gitignore</code>; <code>rbind()</code> en loop sobre 10k elementos</td></tr>
+<tr><td><strong>Moderado</strong></td><td>Mejora legibilidad o mantenibilidad sin afectar resultados</td><td>ifelse anidados; library dispersos; nombres poco descriptivos</td></tr>
+<tr><td><strong>Cosmético</strong></td><td>Estilo, formato, alineación</td><td>Indentación inconsistente; espacios; comentarios obsoletos</td></tr>
+</tbody>
+</table>
+
+<p>Orden de ataque: <strong>bloqueante &gt; grave &gt; moderado &gt; cosmético</strong>. Si solo tienes tiempo para 3 commits, que sean los tres bloqueantes. Los cosméticos se resuelven con <code>styler::style_dir()</code> en un solo commit al final.</p>
+
+<h3>5. Herramientas: lintr y styler</h3>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(lintr)
+<span class="tok-funcion">library</span>(styler)
+
+<span class="tok-comentario"># Linter: detecta problemas sin modificar</span>
+<span class="tok-funcion">lint_dir</span>(here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"R"</span>))
+<span class="tok-funcion">lint</span>(here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"scripts"</span>, <span class="tok-cadena">"03_analisis.R"</span>))
+
+<span class="tok-comentario"># Configurar con .lintr en la raíz del proyecto:</span>
+<span class="tok-comentario"># linters: linters_with_defaults(</span>
+<span class="tok-comentario">#   object_name_linter = NULL,    # nombres en español OK</span>
+<span class="tok-comentario">#   commented_code_linter = NULL  # comentarios con código OK</span>
+<span class="tok-comentario"># )</span>
+
+<span class="tok-comentario"># Styler: reformatea automáticamente</span>
+<span class="tok-funcion">style_dir</span>(here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"R"</span>))
+<span class="tok-funcion">style_file</span>(here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"scripts"</span>, <span class="tok-cadena">"03_analisis.R"</span>))
+
+<span class="tok-comentario"># Estilo tidyverse por defecto. Para customizar:</span>
+<span class="tok-funcion">style_dir</span>(here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"R"</span>), style <span class="tok-operador">=</span> <span class="tok-funcion">tidyverse_style</span>(indent_by <span class="tok-operador">=</span> <span class="tok-numero">2</span>))</code></pre>
+
+<div class="aviso"><strong>Cuándo correr styler</strong>
+Antes de un commit que ya tiene cambios sustantivos, o en un commit dedicado solo a estilo. Nunca mezcles refactor + restyle en el mismo commit: el diff se vuelve ilegible y no puedes revisar qué cambió realmente.
+</div>
+
+<h3>6. Validación con testthat ligero</h3>
+
+<p>No necesitas un paquete R completo para tener tests. Un archivo <code>tests/test_funciones.R</code> con asserts mínimos protege tu refactor.</p>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(testthat)
+<span class="tok-funcion">source</span>(here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"R"</span>, <span class="tok-cadena">"utils.R"</span>))
+
+<span class="tok-funcion">test_that</span>(<span class="tok-cadena">"calcular_tasa devuelve tibble con columnas tasa y n"</span>, {
+  df <span class="tok-operador">&lt;-</span> <span class="tok-funcion">tibble</span>(rbd <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">1</span>, <span class="tok-numero">1</span>, <span class="tok-numero">2</span>), estado <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"P"</span>, <span class="tok-cadena">"A"</span>, <span class="tok-cadena">"P"</span>))
+  res <span class="tok-operador">&lt;-</span> <span class="tok-funcion">calcular_tasa_asistencia</span>(df, .by <span class="tok-operador">=</span> rbd)
+
+  <span class="tok-funcion">expect_s3_class</span>(res, <span class="tok-cadena">"tbl_df"</span>)
+  <span class="tok-funcion">expect_named</span>(res, <span class="tok-funcion">c</span>(<span class="tok-cadena">"rbd"</span>, <span class="tok-cadena">"tasa"</span>, <span class="tok-cadena">"n"</span>), ignore.order <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+  <span class="tok-funcion">expect_equal</span>(<span class="tok-funcion">nrow</span>(res), <span class="tok-numero">2</span>)
+})
+
+<span class="tok-funcion">test_that</span>(<span class="tok-cadena">"calcular_tasa maneja NA en estado"</span>, {
+  df <span class="tok-operador">&lt;-</span> <span class="tok-funcion">tibble</span>(rbd <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">1</span>, <span class="tok-numero">1</span>), estado <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"P"</span>, <span class="tok-palabra">NA</span>))
+  res <span class="tok-operador">&lt;-</span> <span class="tok-funcion">calcular_tasa_asistencia</span>(df, .by <span class="tok-operador">=</span> rbd)
+
+  <span class="tok-funcion">expect_equal</span>(res$tasa, <span class="tok-numero">1</span>)  <span class="tok-comentario"># solo 1 válido, todos presentes</span>
+  <span class="tok-funcion">expect_equal</span>(res$n, <span class="tok-numero">2</span>)     <span class="tok-comentario"># n cuenta todas las filas</span>
+})</code></pre>
+
+<p>Antes de refactorizar: corre los tests, deben pasar. Refactoriza. Corre los tests de nuevo. Si pasan, el refactor no rompió el comportamiento observable. Si fallan, sabes exactamente qué se rompió.</p>
+
+<h3>7. La minuta de auditoría</h3>
+
+<p>El entregable de una auditoría no es código modificado: es un documento que clasifica issues y propone un plan. Plantilla mínima:</p>
+
+<pre><code class="markdown"># Auditoría: pipeline minuta-asistencia v28
+
+## Resumen ejecutivo
+- 13 issues detectados.
+- 2 bloqueantes, 4 graves, 5 moderados, 2 cosméticos.
+- Esfuerzo estimado: 8 horas para bloqueantes + graves.
+
+## Bloqueantes
+
+### B1. Cálculo de tasa ignora NA en estado
+`R/funciones_tabla.R:47`
+```r
+mean(asistio)   # sin na.rm
+```
+Si una escuela tiene una sola fila con NA en estado, su tasa es NA.
+**Solución:** `mean(asistio, na.rm = TRUE)`
+**Impacto:** afecta tabla re3, sección 2 de la minuta.
+
+### B2. ...
+
+## Graves
+
+### G1. Variable umbral en entorno global
+`scripts/02_analisis.R:12`
+La función `clasificar()` depende de `umbral_aprob` global.
+**Solución:** mover a argumento con default.
+
+## Moderados
+...
+
+## Plan de ataque
+1. Resolver B1, B2 (estimado 2h).
+2. Validar outputs vs versión anterior.
+3. Resolver G1, G2 (estimado 3h).
+4. Restyle final con styler (15 min).</code></pre>
+
+<h3>8. Comparar outputs antes/después del refactor</h3>
+
+<p>El miedo más legítimo al refactorizar es romper resultados sin darte cuenta. Defensa: snapshot del output antes y después.</p>
+
+<pre><code class="r"><span class="tok-comentario"># Antes del refactor: guarda baseline</span>
+<span class="tok-funcion">source</span>(here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"scripts"</span>, <span class="tok-cadena">"03_analisis.R"</span>))
+<span class="tok-funcion">saveRDS</span>(tabla_resumen, here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"traspaso"</span>, <span class="tok-cadena">"baseline_v28.rds"</span>))
+
+<span class="tok-comentario"># Después del refactor:</span>
+<span class="tok-funcion">source</span>(here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"scripts"</span>, <span class="tok-cadena">"03_analisis.R"</span>))
+nuevo <span class="tok-operador">&lt;-</span> tabla_resumen
+baseline <span class="tok-operador">&lt;-</span> <span class="tok-funcion">readRDS</span>(here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"traspaso"</span>, <span class="tok-cadena">"baseline_v28.rds"</span>))
+
+<span class="tok-comentario"># Comparar</span>
+<span class="tok-funcion">all.equal</span>(baseline, nuevo)
+<span class="tok-comentario"># Si devuelve TRUE: idéntico.</span>
+<span class="tok-comentario"># Si devuelve mensaje: te dice exactamente qué cambió.</span>
+
+<span class="tok-comentario"># Para tibbles, waldo::compare es más legible:</span>
+waldo<span class="tok-operador">::</span><span class="tok-funcion">compare</span>(baseline, nuevo)</code></pre>
+
+<h2>Ejercicios resueltos</h2>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 1</h4>
+  <p>Audita este bloque y clasifica los issues encontrados.</p>
+  <pre><code class="r"><span class="tok-funcion">setwd</span>(<span class="tok-cadena">"/Users/tomas/proyecto"</span>)
+<span class="tok-funcion">library</span>(dplyr)
+df <span class="tok-operador">&lt;-</span> <span class="tok-funcion">read.csv</span>(<span class="tok-cadena">"data/asistencia.csv"</span>)
+
+<span class="tok-palabra">for</span> (i <span class="tok-palabra">in</span> <span class="tok-numero">1</span>:<span class="tok-funcion">nrow</span>(df)) {
+  <span class="tok-palabra">if</span> (df$estado[i] <span class="tok-operador">==</span> <span class="tok-cadena">"P"</span>) df$asistio[i] <span class="tok-operador">&lt;-</span> <span class="tok-numero">1</span>
+  <span class="tok-palabra">else</span> df$asistio[i] <span class="tok-operador">&lt;-</span> <span class="tok-numero">0</span>
+}
+
+resultado <span class="tok-operador">&lt;-</span> <span class="tok-funcion">data.frame</span>()
+<span class="tok-palabra">for</span> (rbd_i <span class="tok-palabra">in</span> <span class="tok-funcion">unique</span>(df$rbd)) {
+  sub <span class="tok-operador">&lt;-</span> df[df$rbd <span class="tok-operador">==</span> rbd_i, ]
+  tasa <span class="tok-operador">&lt;-</span> <span class="tok-funcion">mean</span>(sub$asistio)
+  resultado <span class="tok-operador">&lt;-</span> <span class="tok-funcion">rbind</span>(resultado, <span class="tok-funcion">data.frame</span>(rbd <span class="tok-operador">=</span> rbd_i, tasa <span class="tok-operador">=</span> tasa))
+}</code></pre>
+  <details><summary></summary>
+    <p><strong>Issues detectados:</strong></p>
+    <ul>
+      <li><strong>Bloqueante:</strong> <code>setwd()</code> hardcoded. El script falla en cualquier otra máquina.</li>
+      <li><strong>Grave:</strong> NAs en estado se tratan como "A" implícitamente. Si <code>estado[i] == "P"</code> es NA, el <code>else</code> ejecuta y pone 0. Pérdida silenciosa de información.</li>
+      <li><strong>Grave:</strong> <code>read.csv</code> en lugar de <code>readr::read_csv</code>. Encoding y tipos pueden venir mal.</li>
+      <li><strong>Grave:</strong> <code>rbind</code> en loop sobre escuelas, O(n²).</li>
+      <li><strong>Moderado:</strong> loop manual para crear columna binaria. Vectorización trivial disponible.</li>
+      <li><strong>Moderado:</strong> loop manual para agrupar. dplyr lo hace en una línea.</li>
+    </ul>
+    <p><strong>Refactor completo:</strong></p>
+    <pre><code class="r"><span class="tok-funcion">library</span>(dplyr)
+<span class="tok-funcion">library</span>(here)
+
+df <span class="tok-operador">&lt;-</span> readr<span class="tok-operador">::</span><span class="tok-funcion">read_csv</span>(<span class="tok-funcion">here</span>(<span class="tok-cadena">"data"</span>, <span class="tok-cadena">"asistencia.csv"</span>))
+
+resultado <span class="tok-operador">&lt;-</span> df <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(asistio <span class="tok-operador">=</span> <span class="tok-funcion">as.integer</span>(estado <span class="tok-operador">==</span> <span class="tok-cadena">"P"</span>)) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>), .by <span class="tok-operador">=</span> rbd)</code></pre>
+    <p>20 líneas con 6 issues → 4 líneas sin issues.</p>
+  </details>
+</div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 2</h4>
+  <p>Tienes una función con magic numbers y validación pobre. Refactorízala.</p>
+  <pre><code class="r">clasificar_asistencia <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(tasa) {
+  <span class="tok-palabra">if</span> (tasa <span class="tok-operador">&lt;</span> <span class="tok-numero">0.7</span>) <span class="tok-cadena">"crítico"</span>
+  <span class="tok-palabra">else</span> <span class="tok-palabra">if</span> (tasa <span class="tok-operador">&lt;</span> <span class="tok-numero">0.85</span>) <span class="tok-cadena">"alerta"</span>
+  <span class="tok-palabra">else</span> <span class="tok-palabra">if</span> (tasa <span class="tok-operador">&lt;</span> <span class="tok-numero">0.95</span>) <span class="tok-cadena">"normal"</span>
+  <span class="tok-palabra">else</span> <span class="tok-cadena">"excelente"</span>
+}</code></pre>
+  <details><summary></summary>
+    <pre><code class="r"><span class="tok-comentario"># Constantes nombradas (idealmente en R/constantes.R)</span>
+UMBRAL_CRITICO    <span class="tok-operador">&lt;-</span> <span class="tok-numero">0.70</span>
+UMBRAL_ALERTA     <span class="tok-operador">&lt;-</span> <span class="tok-numero">0.85</span>
+UMBRAL_EXCELENTE  <span class="tok-operador">&lt;-</span> <span class="tok-numero">0.95</span>
+
+clasificar_asistencia <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(tasa,
+                                  critico <span class="tok-operador">=</span> UMBRAL_CRITICO,
+                                  alerta <span class="tok-operador">=</span> UMBRAL_ALERTA,
+                                  excelente <span class="tok-operador">=</span> UMBRAL_EXCELENTE) {
+  dplyr<span class="tok-operador">::</span><span class="tok-funcion">case_when</span>(
+    <span class="tok-funcion">is.na</span>(tasa)        <span class="tok-operador">~</span> <span class="tok-palabra">NA_character_</span>,
+    tasa <span class="tok-operador">&lt;</span> critico     <span class="tok-operador">~</span> <span class="tok-cadena">"crítico"</span>,
+    tasa <span class="tok-operador">&lt;</span> alerta      <span class="tok-operador">~</span> <span class="tok-cadena">"alerta"</span>,
+    tasa <span class="tok-operador">&lt;</span> excelente   <span class="tok-operador">~</span> <span class="tok-cadena">"normal"</span>,
+    <span class="tok-palabra">TRUE</span>               <span class="tok-operador">~</span> <span class="tok-cadena">"excelente"</span>
+  )
+}
+
+<span class="tok-comentario"># Ahora vectorizada (usa case_when, no if/else escalar)</span>
+<span class="tok-funcion">clasificar_asistencia</span>(<span class="tok-funcion">c</span>(<span class="tok-numero">0.65</span>, <span class="tok-numero">0.82</span>, <span class="tok-numero">0.92</span>, <span class="tok-numero">0.97</span>, <span class="tok-palabra">NA</span>))
+<span class="tok-comentario"># [1] "crítico"   "alerta"    "normal"    "excelente" NA</span></code></pre>
+    <p>Cuatro mejoras: constantes nombradas, parametrización con defaults, manejo explícito de NA, vectorización con case_when.</p>
+  </details>
+</div>
+
+<h2>Ejercicios propuestos</h2>
+
+<ol>
+  <li>Toma un script tuyo de 100+ líneas. Aplica los cinco pasos de la metodología. Entrega una minuta de auditoría en formato markdown.</li>
+  <li>Identifica magic numbers en un script real. Extráelos a constantes nombradas al inicio del archivo o a <code>R/constantes.R</code>.</li>
+  <li>Instala <code>lintr</code> y configura un <code>.lintr</code> apropiado para tus proyectos (probablemente desactivando <code>object_name_linter</code> porque usas español).</li>
+  <li>Toma una función pura tuya. Escríbele 3 tests con <code>testthat</code> que cubran: input típico, input con NAs, input con vector vacío.</li>
+  <li>Antes de un refactor real que tengas pendiente: guarda el output como baseline con <code>saveRDS()</code>. Refactoriza. Compara con <code>waldo::compare()</code>.</li>
+  <li>Practica el orden: toma un script tuyo, lista 5 issues, clasifícalos por severidad. ¿Cuál atacarías primero y por qué?</li>
+</ol>
+
+<h2>Cierre</h2>
+
+<p>Auditar y refactorizar son las habilidades que distinguen al analista que escribe código de el que produce sistemas. Con el catálogo de antipatrones, la clasificación por severidad y las herramientas de validación, puedes intervenir cualquier código con confianza. La regla central: <strong>refactor + tests = libertad para mejorar</strong>. Sin tests, refactorizar es navegar a ciegas. Con tests, es navegar con GPS.</p>
+
+<p>Esto cierra la Fase 2 del curso. A partir del Módulo 12 entras a Visualización y entregables: ggplot2, flextable, Quarto.</p>
+
+<nav class="nav-modulo">
+  <a href="10-git-para-r.html" class="anterior">
+    <span class="etiqueta">Anterior</span>
+    Módulo 10 · Git para proyectos R
+  </a>
+  <a href="12-ggplot2-gramatica.html" class="siguiente">
+    <span class="etiqueta">Siguiente</span>
+    Módulo 12 · ggplot2: gramática de gráficos
+  </a>
+</nav>
+
+</main>
+</body>
+</html>

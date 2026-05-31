@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Módulo 13 · ggplot2 avanzado — Curso de R y Positron</title>
+<link rel="stylesheet" href="../assets/estilos.css">
+</head>
+<body>
+<main class="contenedor">
+
+<a href="../index.html" class="volver">Volver al índice</a>
+
+<div class="modulo-meta">
+  Módulo 13 <span class="tipo">Fundamental</span>
+</div>
+<h1>ggplot2 avanzado: composición y anotación</h1>
+
+<div class="ficha">
+  <dl>
+    <dt>Objetivo</dt><dd>Componer y anotar visualizaciones publicables con texto rico, patchwork y geometrías compuestas.</dd>
+    <dt>Duración</dt><dd>5 h</dd>
+    <dt>Prerrequisitos</dt><dd>Módulo 12.</dd>
+    <dt>Criterio de dominio</dt><dd>Construir un gráfico 4×4 comparativo tipo G6 desde cero.</dd>
+    <dt>Anclaje real</dt><dd>Motor v6 SIMCE: gráficos G1–G6 de la minuta SIMCE.</dd>
+  </dl>
+</div>
+
+<h2>Introducción</h2>
+
+<p>El módulo 12 te dejó construyendo gráficos individuales con la gramática completa. Este profundiza en lo que separa un gráfico funcional de uno publicable: tipografía rica con énfasis selectivo (ggtext), composición de varios gráficos en un solo entregable (patchwork), y técnicas de anotación para destacar zonas específicas de un plot.</p>
+
+<p>El módulo está anclado en el motor v6 que ya usas para los G1-G5 de la minuta SIMCE. Aquí desarmamos esa técnica y la convertimos en una función reutilizable, replicable a G2-G5 y extensible a G6.</p>
+
+<h2>Contenido</h2>
+
+<h3>1. ggtext: texto con formato dentro del plot</h3>
+
+<p>ggplot2 base usa <code>element_text()</code> para definir tipografía de títulos, ejes y leyendas, pero no permite combinar estilos dentro de la misma etiqueta. <code>ggtext</code> reemplaza esos elementos por <code>element_markdown()</code>, que interpreta HTML/Markdown limitado.</p>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(ggtext)
+
+<span class="tok-funcion">ggplot</span>(escuelas, <span class="tok-funcion">aes</span>(matricula, tasa, color <span class="tok-operador">=</span> comuna)) <span class="tok-operador">+</span>
+  <span class="tok-funcion">geom_point</span>(size <span class="tok-operador">=</span> <span class="tok-numero">3</span>) <span class="tok-operador">+</span>
+  <span class="tok-funcion">labs</span>(
+    title <span class="tok-operador">=</span> <span class="tok-cadena">"Tasa de asistencia: **SLEP** vs &lt;span style='color:#75924E'&gt;Resto región&lt;/span&gt;"</span>,
+    subtitle <span class="tok-operador">=</span> <span class="tok-cadena">"73 escuelas · año 2024 · línea base 85%"</span>,
+    x <span class="tok-operador">=</span> <span class="tok-cadena">"Matrícula"</span>, y <span class="tok-operador">=</span> <span class="tok-palabra">NULL</span>
+  ) <span class="tok-operador">+</span>
+  <span class="tok-funcion">theme_minimal</span>() <span class="tok-operador">+</span>
+  <span class="tok-funcion">theme</span>(
+    plot.title    <span class="tok-operador">=</span> <span class="tok-funcion">element_markdown</span>(size <span class="tok-operador">=</span> <span class="tok-numero">14</span>),
+    plot.subtitle <span class="tok-operador">=</span> <span class="tok-funcion">element_markdown</span>(color <span class="tok-operador">=</span> <span class="tok-cadena">"grey40"</span>),
+    axis.title.y  <span class="tok-operador">=</span> <span class="tok-funcion">element_markdown</span>()
+  )</code></pre>
+
+<p>Esto permite resaltar palabras clave en el título sin sumar capas, y usar el mismo color en el texto del título que en los puntos del plot. Útil para reemplazar leyendas: si el título dice "SLEP en azul", la leyenda sobra.</p>
+
+<p>Geoms con texto rico:</p>
+
+<pre><code class="r"><span class="tok-operador">+</span> <span class="tok-funcion">geom_richtext</span>(<span class="tok-funcion">aes</span>(label <span class="tok-operador">=</span> <span class="tok-cadena">"**Viña** vs Concón"</span>),
+                fill <span class="tok-operador">=</span> <span class="tok-palabra">NA</span>, label.color <span class="tok-operador">=</span> <span class="tok-palabra">NA</span>)
+
+<span class="tok-operador">+</span> <span class="tok-funcion">geom_textbox</span>(<span class="tok-funcion">aes</span>(label <span class="tok-operador">=</span> comentario),
+               width <span class="tok-operador">=</span> <span class="tok-funcion">unit</span>(<span class="tok-numero">2</span>, <span class="tok-cadena">"in"</span>), box.color <span class="tok-operador">=</span> <span class="tok-palabra">NA</span>)</code></pre>
+
+<div class="aviso"><strong>Bug conocido: <code>&amp;middot;</code> no renderiza</strong>
+En subtítulos con ggtext, la entidad HTML <code>&amp;middot;</code> (·) no se renderiza correctamente. Usa el carácter literal directamente: <code>" · "</code>. Esto fue uno de los hallazgos del motor v6 SIMCE.
+</div>
+
+<h3>2. patchwork: componer varios gráficos</h3>
+
+<p>Cuando una minuta requiere mostrar 4 perspectivas del mismo fenómeno, <code>patchwork</code> permite combinar plots con operadores aritméticos.</p>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(patchwork)
+
+<span class="tok-comentario"># Lado a lado</span>
+g1 <span class="tok-operador">+</span> g2
+
+<span class="tok-comentario"># Apilados verticalmente</span>
+g1 <span class="tok-operador">/</span> g2
+
+<span class="tok-comentario"># Composición</span>
+(g1 <span class="tok-operador">+</span> g2) <span class="tok-operador">/</span> g3
+
+<span class="tok-comentario"># Grid de 2x2</span>
+(g1 <span class="tok-operador">+</span> g2) <span class="tok-operador">/</span> (g3 <span class="tok-operador">+</span> g4)
+
+<span class="tok-comentario"># Anidación con anchos personalizados</span>
+g1 <span class="tok-operador">+</span> g2 <span class="tok-operador">+</span> <span class="tok-funcion">plot_layout</span>(widths <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">2</span>, <span class="tok-numero">1</span>))   <span class="tok-comentario"># g1 ocupa el doble que g2</span>
+
+<span class="tok-comentario"># Recolectar leyendas (una sola para todos)</span>
+(g1 <span class="tok-operador">+</span> g2 <span class="tok-operador">+</span> g3 <span class="tok-operador">+</span> g4) <span class="tok-operador">+</span>
+  <span class="tok-funcion">plot_layout</span>(guides <span class="tok-operador">=</span> <span class="tok-cadena">"collect"</span>) <span class="tok-operador">&amp;</span>
+  <span class="tok-funcion">theme</span>(legend.position <span class="tok-operador">=</span> <span class="tok-cadena">"bottom"</span>)</code></pre>
+
+<p>El operador <code>&amp;</code> (en lugar de <code>+</code>) aplica temas a todos los plots a la vez. Es lo que permite que <code>legend.position = "bottom"</code> afecte a los cuatro.</p>
+
+<pre><code class="r"><span class="tok-comentario"># Título global de la composición</span>
+((g1 <span class="tok-operador">+</span> g2) <span class="tok-operador">/</span> (g3 <span class="tok-operador">+</span> g4)) <span class="tok-operador">+</span>
+  <span class="tok-funcion">plot_annotation</span>(
+    title <span class="tok-operador">=</span> <span class="tok-cadena">"Distribución por estándar SIMCE, 2023"</span>,
+    subtitle <span class="tok-operador">=</span> <span class="tok-cadena">"SLEP vs. Resto Valparaíso, por curso"</span>,
+    caption <span class="tok-operador">=</span> <span class="tok-cadena">"Fuente: Agencia de Calidad de la Educación."</span>
+  ) <span class="tok-operador">&amp;</span>
+  <span class="tok-funcion">theme</span>(plot.title <span class="tok-operador">=</span> <span class="tok-funcion">element_markdown</span>(face <span class="tok-operador">=</span> <span class="tok-cadena">"bold"</span>))</code></pre>
+
+<h3>3. Anotaciones con <code>geom_rect</code></h3>
+
+<p>El motor v6 introduce una técnica clave: en lugar de usar <code>geom_col(position = "fill")</code> para apilar segmentos, dibujas explícitamente cada segmento con <code>geom_rect</code>. Esto te da control total sobre coordenadas, colores y etiquetas, al costo de pre-calcular las posiciones.</p>
+
+<pre><code class="r"><span class="tok-comentario"># Datos preparados: una fila por segmento, con xmin/xmax/ymin/ymax explícitos</span>
+segmentos <span class="tok-operador">&lt;-</span> tibble<span class="tok-operador">::</span><span class="tok-funcion">tribble</span>(
+  <span class="tok-operador">~</span>grupo, <span class="tok-operador">~</span>estandar,    <span class="tok-operador">~</span>xmin, <span class="tok-operador">~</span>xmax, <span class="tok-operador">~</span>ymin, <span class="tok-operador">~</span>ymax, <span class="tok-operador">~</span>color,
+  <span class="tok-cadena">"SLEP"</span>,     <span class="tok-cadena">"Insuficiente"</span>, <span class="tok-numero">0</span>,    <span class="tok-numero">25</span>,    <span class="tok-numero">0</span>,     <span class="tok-numero">1</span>,     <span class="tok-cadena">"#e8b4b4"</span>,
+  <span class="tok-cadena">"SLEP"</span>,     <span class="tok-cadena">"Elemental"</span>,   <span class="tok-numero">25</span>,    <span class="tok-numero">65</span>,    <span class="tok-numero">0</span>,     <span class="tok-numero">1</span>,     <span class="tok-cadena">"#fef1c0"</span>,
+  <span class="tok-cadena">"SLEP"</span>,     <span class="tok-cadena">"Adecuado"</span>,    <span class="tok-numero">65</span>,   <span class="tok-numero">100</span>,    <span class="tok-numero">0</span>,     <span class="tok-numero">1</span>,     <span class="tok-cadena">"#0062A0"</span>,
+)
+
+<span class="tok-funcion">ggplot</span>(segmentos) <span class="tok-operador">+</span>
+  <span class="tok-funcion">geom_rect</span>(<span class="tok-funcion">aes</span>(xmin <span class="tok-operador">=</span> xmin, xmax <span class="tok-operador">=</span> xmax, ymin <span class="tok-operador">=</span> ymin, ymax <span class="tok-operador">=</span> ymax,
+                fill <span class="tok-operador">=</span> color), color <span class="tok-operador">=</span> <span class="tok-cadena">"white"</span>, linewidth <span class="tok-operador">=</span> <span class="tok-numero">0.3</span>) <span class="tok-operador">+</span>
+  <span class="tok-funcion">scale_fill_identity</span>() <span class="tok-operador">+</span>
+  <span class="tok-funcion">coord_cartesian</span>(expand <span class="tok-operador">=</span> <span class="tok-palabra">FALSE</span>)</code></pre>
+
+<p><code>scale_fill_identity()</code> hace que la columna <code>color</code> se interprete literalmente como código hex, en lugar de mapearse a una paleta. Permite controlar el color por fila.</p>
+
+<h3>4. Etiquetas exteriores con threshold</h3>
+
+<p>Otro patrón del motor v6: etiquetas con el porcentaje del segmento, pero solo si el segmento supera cierto tamaño. Segmentos chicos quedarían con texto ilegible o superpuesto, así que se omiten.</p>
+
+<pre><code class="r">UMBRAL_LABEL <span class="tok-operador">&lt;-</span> <span class="tok-numero">0.12</span>   <span class="tok-comentario"># mínimo 12% para mostrar etiqueta</span>
+
+segmentos <span class="tok-operador">&lt;-</span> segmentos <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(
+    ancho <span class="tok-operador">=</span> xmax <span class="tok-operador">-</span> xmin,
+    label <span class="tok-operador">=</span> <span class="tok-funcion">if_else</span>(ancho <span class="tok-operador">&gt;=</span> UMBRAL_LABEL <span class="tok-operador">*</span> <span class="tok-numero">100</span>,
+                    scales<span class="tok-operador">::</span><span class="tok-funcion">percent</span>(ancho <span class="tok-operador">/</span> <span class="tok-numero">100</span>, accuracy <span class="tok-operador">=</span> <span class="tok-numero">1</span>),
+                    <span class="tok-palabra">NA_character_</span>),
+    x_centro <span class="tok-operador">=</span> (xmin <span class="tok-operador">+</span> xmax) <span class="tok-operador">/</span> <span class="tok-numero">2</span>,
+    y_centro <span class="tok-operador">=</span> (ymin <span class="tok-operador">+</span> ymax) <span class="tok-operador">/</span> <span class="tok-numero">2</span>
+  )
+
+<span class="tok-funcion">ggplot</span>(segmentos) <span class="tok-operador">+</span>
+  <span class="tok-funcion">geom_rect</span>(<span class="tok-funcion">aes</span>(xmin <span class="tok-operador">=</span> xmin, xmax <span class="tok-operador">=</span> xmax, ymin <span class="tok-operador">=</span> ymin, ymax <span class="tok-operador">=</span> ymax,
+                fill <span class="tok-operador">=</span> color), color <span class="tok-operador">=</span> <span class="tok-cadena">"white"</span>, linewidth <span class="tok-operador">=</span> <span class="tok-numero">0.3</span>) <span class="tok-operador">+</span>
+  <span class="tok-funcion">geom_text</span>(<span class="tok-funcion">aes</span>(x <span class="tok-operador">=</span> x_centro, y <span class="tok-operador">=</span> y_centro, label <span class="tok-operador">=</span> label),
+            color <span class="tok-operador">=</span> <span class="tok-cadena">"white"</span>, size <span class="tok-operador">=</span> <span class="tok-numero">3.2</span>, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>) <span class="tok-operador">+</span>
+  <span class="tok-funcion">scale_fill_identity</span>() <span class="tok-operador">+</span>
+  <span class="tok-funcion">coord_cartesian</span>(expand <span class="tok-operador">=</span> <span class="tok-palabra">FALSE</span>) <span class="tok-operador">+</span>
+  <span class="tok-funcion">theme_void</span>()</code></pre>
+
+<p>El <code>na.rm = TRUE</code> es importante: sin él, ggplot dará un warning por cada segmento sin etiqueta.</p>
+
+<h3>5. El motor v6 como función reutilizable</h3>
+
+<p>Tomando los patrones anteriores, encapsulamos el motor v6 en una función con argumentos que permitan replicarla en G2-G5 sin copiar código.</p>
+
+<pre><code class="r"><span class="tok-comentario">#' Construye un gráfico de barras apiladas SIMCE con motor v6.</span>
+<span class="tok-comentario">#'</span>
+<span class="tok-comentario">#' @param df Tibble con columnas: grupo, estandar, porcentaje.</span>
+<span class="tok-comentario">#' @param colores Vector nombrado con colores por estándar.</span>
+<span class="tok-comentario">#' @param umbral_label Proporción mínima para mostrar etiqueta. Default 0.12.</span>
+<span class="tok-comentario">#' @param titulo Título del gráfico.</span>
+<span class="tok-comentario">#' @return Un objeto ggplot.</span>
+motor_v6_simce <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(df, colores, umbral_label <span class="tok-operador">=</span> <span class="tok-numero">0.12</span>, titulo <span class="tok-operador">=</span> <span class="tok-palabra">NULL</span>) {
+  <span class="tok-comentario"># Calcular posiciones cumulativas por grupo</span>
+  segmentos <span class="tok-operador">&lt;-</span> df <span class="tok-pipe">|&gt;</span>
+    dplyr<span class="tok-operador">::</span><span class="tok-funcion">arrange</span>(grupo, estandar) <span class="tok-pipe">|&gt;</span>
+    dplyr<span class="tok-operador">::</span><span class="tok-funcion">mutate</span>(
+      xmax <span class="tok-operador">=</span> <span class="tok-funcion">cumsum</span>(porcentaje),
+      xmin <span class="tok-operador">=</span> xmax <span class="tok-operador">-</span> porcentaje,
+      .by <span class="tok-operador">=</span> grupo
+    ) <span class="tok-pipe">|&gt;</span>
+    dplyr<span class="tok-operador">::</span><span class="tok-funcion">mutate</span>(
+      color <span class="tok-operador">=</span> colores[estandar],
+      label <span class="tok-operador">=</span> dplyr<span class="tok-operador">::</span><span class="tok-funcion">if_else</span>(
+        porcentaje <span class="tok-operador">&gt;=</span> umbral_label,
+        scales<span class="tok-operador">::</span><span class="tok-funcion">percent</span>(porcentaje, accuracy <span class="tok-operador">=</span> <span class="tok-numero">1</span>),
+        <span class="tok-palabra">NA_character_</span>
+      ),
+      x_centro <span class="tok-operador">=</span> (xmin <span class="tok-operador">+</span> xmax) <span class="tok-operador">/</span> <span class="tok-numero">2</span>
+    )
+
+  <span class="tok-funcion">ggplot</span>(segmentos, <span class="tok-funcion">aes</span>(y <span class="tok-operador">=</span> grupo)) <span class="tok-operador">+</span>
+    <span class="tok-funcion">geom_rect</span>(<span class="tok-funcion">aes</span>(xmin <span class="tok-operador">=</span> xmin, xmax <span class="tok-operador">=</span> xmax,
+                  ymin <span class="tok-operador">=</span> <span class="tok-funcion">as.numeric</span>(<span class="tok-funcion">factor</span>(grupo)) <span class="tok-operador">-</span> <span class="tok-numero">0.4</span>,
+                  ymax <span class="tok-operador">=</span> <span class="tok-funcion">as.numeric</span>(<span class="tok-funcion">factor</span>(grupo)) <span class="tok-operador">+</span> <span class="tok-numero">0.4</span>,
+                  fill <span class="tok-operador">=</span> color),
+              color <span class="tok-operador">=</span> <span class="tok-cadena">"white"</span>, linewidth <span class="tok-operador">=</span> <span class="tok-numero">0.3</span>) <span class="tok-operador">+</span>
+    <span class="tok-funcion">geom_text</span>(<span class="tok-funcion">aes</span>(x <span class="tok-operador">=</span> x_centro,
+                  y <span class="tok-operador">=</span> <span class="tok-funcion">as.numeric</span>(<span class="tok-funcion">factor</span>(grupo)),
+                  label <span class="tok-operador">=</span> label),
+              color <span class="tok-operador">=</span> <span class="tok-cadena">"white"</span>, size <span class="tok-operador">=</span> <span class="tok-numero">3.2</span>, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>) <span class="tok-operador">+</span>
+    <span class="tok-funcion">scale_fill_identity</span>() <span class="tok-operador">+</span>
+    <span class="tok-funcion">scale_x_continuous</span>(labels <span class="tok-operador">=</span> scales<span class="tok-operador">::</span><span class="tok-funcion">percent_format</span>(),
+                       expand <span class="tok-operador">=</span> <span class="tok-funcion">expansion</span>(<span class="tok-numero">0</span>)) <span class="tok-operador">+</span>
+    <span class="tok-funcion">labs</span>(title <span class="tok-operador">=</span> titulo, x <span class="tok-operador">=</span> <span class="tok-palabra">NULL</span>, y <span class="tok-operador">=</span> <span class="tok-palabra">NULL</span>) <span class="tok-operador">+</span>
+    <span class="tok-funcion">theme_minimal</span>(base_size <span class="tok-operador">=</span> <span class="tok-numero">11</span>) <span class="tok-operador">+</span>
+    <span class="tok-funcion">theme</span>(
+      panel.grid       <span class="tok-operador">=</span> <span class="tok-funcion">element_blank</span>(),
+      axis.ticks       <span class="tok-operador">=</span> <span class="tok-funcion">element_blank</span>(),
+      axis.text.x      <span class="tok-operador">=</span> <span class="tok-funcion">element_text</span>(color <span class="tok-operador">=</span> <span class="tok-cadena">"grey40"</span>),
+      plot.title       <span class="tok-operador">=</span> <span class="tok-funcion">element_markdown</span>(face <span class="tok-operador">=</span> <span class="tok-cadena">"bold"</span>)
+    )
+}
+
+<span class="tok-comentario"># Colores SLEP para estándares SIMCE</span>
+colores_simce <span class="tok-operador">&lt;-</span> <span class="tok-funcion">c</span>(
+  <span class="tok-cadena">"Adecuado"</span>     <span class="tok-operador">=</span> <span class="tok-cadena">"#0062A0"</span>,
+  <span class="tok-cadena">"Elemental"</span>    <span class="tok-operador">=</span> <span class="tok-cadena">"#fef1c0"</span>,
+  <span class="tok-cadena">"Insuficiente"</span> <span class="tok-operador">=</span> <span class="tok-cadena">"#e8b4b4"</span>
+)
+
+<span class="tok-comentario"># Uso para G2</span>
+g2 <span class="tok-operador">&lt;-</span> <span class="tok-funcion">motor_v6_simce</span>(
+  df <span class="tok-operador">=</span> datos_g2,
+  colores <span class="tok-operador">=</span> colores_simce,
+  titulo <span class="tok-operador">=</span> <span class="tok-cadena">"G2 · Distribución por estándar, **4° básico**, Lectura"</span>
+)</code></pre>
+
+<div class="dato-clave"><strong>De copy-paste a función</strong>
+La validación de G1 con motor v6 te confirmó que la técnica funciona. Encapsularla como <code>motor_v6_simce()</code> en <code>R/funciones_grafico.R</code> es el paso natural antes de hacer G2-G5. Cinco gráficos consistentes con cinco llamadas a la función, en lugar de cinco copias de un bloque de 30 líneas.
+</div>
+
+<h3>6. Composición 4×4 (G6)</h3>
+
+<p>El gráfico G6 de la minuta SIMCE es una grilla 4×4 comparativa: cada celda muestra SLEP vs Resto Valparaíso vs No Adecuado, en una métrica distinta. Con patchwork y la función motor_v6_simce es directo.</p>
+
+<pre><code class="r">colores_g6 <span class="tok-operador">&lt;-</span> <span class="tok-funcion">c</span>(
+  <span class="tok-cadena">"SLEP"</span>        <span class="tok-operador">=</span> <span class="tok-cadena">"#0062A0"</span>,  <span class="tok-comentario"># col_a</span>
+  <span class="tok-cadena">"Resto Valpo"</span> <span class="tok-operador">=</span> <span class="tok-cadena">"#A8C28A"</span>,  <span class="tok-comentario"># col_v_claro</span>
+  <span class="tok-cadena">"NoAde"</span>       <span class="tok-operador">=</span> <span class="tok-cadena">"#E88663"</span>   <span class="tok-comentario"># col_n</span>
+)
+
+g_4to_lectura <span class="tok-operador">&lt;-</span> <span class="tok-funcion">motor_v6_simce</span>(datos_4to_lectura, colores_g6, titulo <span class="tok-operador">=</span> <span class="tok-cadena">"4° básico · Lectura"</span>)
+g_4to_mate    <span class="tok-operador">&lt;-</span> <span class="tok-funcion">motor_v6_simce</span>(datos_4to_mate,    colores_g6, titulo <span class="tok-operador">=</span> <span class="tok-cadena">"4° básico · Matemática"</span>)
+g_2do_lectura <span class="tok-operador">&lt;-</span> <span class="tok-funcion">motor_v6_simce</span>(datos_2do_lectura, colores_g6, titulo <span class="tok-operador">=</span> <span class="tok-cadena">"II medio · Lectura"</span>)
+g_2do_mate    <span class="tok-operador">&lt;-</span> <span class="tok-funcion">motor_v6_simce</span>(datos_2do_mate,    colores_g6, titulo <span class="tok-operador">=</span> <span class="tok-cadena">"II medio · Matemática"</span>)
+
+g6_final <span class="tok-operador">&lt;-</span> (g_4to_lectura <span class="tok-operador">+</span> g_4to_mate) <span class="tok-operador">/</span>
+            (g_2do_lectura <span class="tok-operador">+</span> g_2do_mate) <span class="tok-operador">+</span>
+  <span class="tok-funcion">plot_annotation</span>(
+    title <span class="tok-operador">=</span> <span class="tok-cadena">"G6 · Distribución por estándar y curso"</span>,
+    subtitle <span class="tok-operador">=</span> <span class="tok-cadena">"SLEP · Resto Valparaíso · No Adecuado"</span>
+  ) <span class="tok-operador">+</span>
+  <span class="tok-funcion">plot_layout</span>(guides <span class="tok-operador">=</span> <span class="tok-cadena">"collect"</span>) <span class="tok-operador">&amp;</span>
+  <span class="tok-funcion">theme</span>(legend.position <span class="tok-operador">=</span> <span class="tok-cadena">"bottom"</span>)
+
+<span class="tok-funcion">ggsave</span>(
+  here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"06_salidas"</span>, <span class="tok-cadena">"graficos"</span>, <span class="tok-cadena">"g6.svg"</span>),
+  g6_final, width <span class="tok-operador">=</span> <span class="tok-numero">10</span>, height <span class="tok-operador">=</span> <span class="tok-numero">6</span>
+)</code></pre>
+
+<h3>7. Fuentes y exportación de calidad</h3>
+
+<p>Para entregables Word, ggsave a SVG es la apuesta segura. Pero algunas fuentes especiales (variable fonts, fuentes con tildes complejas) requieren cuidado:</p>
+
+<pre><code class="r"><span class="tok-comentario"># Si usas una fuente del sistema (ej. para coincidir con el Word de la minuta):</span>
+<span class="tok-funcion">library</span>(systemfonts)
+
+<span class="tok-comentario"># Listar fuentes disponibles</span>
+<span class="tok-funcion">system_fonts</span>() <span class="tok-pipe">|&gt;</span> dplyr<span class="tok-operador">::</span><span class="tok-funcion">filter</span>(family <span class="tok-operador">==</span> <span class="tok-cadena">"Calibri"</span>)
+
+<span class="tok-comentario"># Usar en el tema</span>
+theme_slep <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>() {
+  <span class="tok-funcion">theme_minimal</span>(base_family <span class="tok-operador">=</span> <span class="tok-cadena">"Calibri"</span>, base_size <span class="tok-operador">=</span> <span class="tok-numero">11</span>) <span class="tok-operador">+</span>
+    <span class="tok-funcion">theme</span>(plot.title <span class="tok-operador">=</span> <span class="tok-funcion">element_text</span>(face <span class="tok-operador">=</span> <span class="tok-cadena">"bold"</span>))
+}</code></pre>
+
+<div class="aviso"><strong>Fuentes en SVG</strong>
+SVG referencia fuentes por nombre, no las embebe. Si compartes el SVG con alguien que no tiene la fuente, su sistema sustituye por una similar y el espaciado puede cambiar. Para garantizar fidelidad absoluta, exporta a PDF en lugar de SVG (puedes embeber con <code>embedFonts()</code>) o convierte el texto a paths con un editor vectorial.
+</div>
+
+<h3>8. Recetas para casos comunes</h3>
+
+<table>
+<thead><tr><th>Necesidad</th><th>Receta</th></tr></thead>
+<tbody>
+<tr><td>Resaltar una palabra en el título</td><td><code>element_markdown()</code> + <code>**bold**</code> o <code>&lt;span&gt;</code> con color</td></tr>
+<tr><td>Reemplazar leyenda por colores en título</td><td>Título con colores hex inline + <code>legend.position = "none"</code></td></tr>
+<tr><td>Dos plots con eje X compartido</td><td><code>g1 / g2 + plot_layout(axis_titles = "collect_x")</code></td></tr>
+<tr><td>Banda gris para período de pandemia</td><td><code>annotate("rect", xmin=..., xmax=..., ymin=-Inf, ymax=Inf, alpha=0.2)</code></td></tr>
+<tr><td>Etiqueta solo en último punto de serie</td><td><code>geom_text(data = ~slice_max(.x, fecha))</code></td></tr>
+<tr><td>Comparativa visual entre dos años</td><td>Color por año + <code>geom_line(aes(group = rbd))</code></td></tr>
+</tbody>
+</table>
+
+<h2>Ejercicios resueltos</h2>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 1</h4>
+  <p>Toma dos gráficos individuales (uno de tasa de asistencia por escuela y otro de distribución de matrícula) y combínalos lado a lado con una sola leyenda compartida.</p>
+  <details><summary></summary>
+    <pre><code class="r"><span class="tok-funcion">library</span>(patchwork)
+
+g_tasa <span class="tok-operador">&lt;-</span> <span class="tok-funcion">ggplot</span>(escuelas, <span class="tok-funcion">aes</span>(matricula, tasa, color <span class="tok-operador">=</span> comuna)) <span class="tok-operador">+</span>
+  <span class="tok-funcion">geom_point</span>(size <span class="tok-operador">=</span> <span class="tok-numero">2.5</span>) <span class="tok-operador">+</span>
+  <span class="tok-funcion">scale_color_manual</span>(values <span class="tok-operador">=</span> paleta_slep) <span class="tok-operador">+</span>
+  <span class="tok-funcion">scale_y_continuous</span>(labels <span class="tok-operador">=</span> scales<span class="tok-operador">::</span><span class="tok-funcion">percent_format</span>()) <span class="tok-operador">+</span>
+  <span class="tok-funcion">labs</span>(x <span class="tok-operador">=</span> <span class="tok-cadena">"Matrícula"</span>, y <span class="tok-operador">=</span> <span class="tok-cadena">"Tasa"</span>, color <span class="tok-operador">=</span> <span class="tok-palabra">NULL</span>) <span class="tok-operador">+</span>
+  <span class="tok-funcion">theme_slep</span>()
+
+g_dist <span class="tok-operador">&lt;-</span> <span class="tok-funcion">ggplot</span>(escuelas, <span class="tok-funcion">aes</span>(matricula, fill <span class="tok-operador">=</span> comuna)) <span class="tok-operador">+</span>
+  <span class="tok-funcion">geom_histogram</span>(bins <span class="tok-operador">=</span> <span class="tok-numero">20</span>, alpha <span class="tok-operador">=</span> <span class="tok-numero">0.7</span>) <span class="tok-operador">+</span>
+  <span class="tok-funcion">scale_fill_manual</span>(values <span class="tok-operador">=</span> paleta_slep) <span class="tok-operador">+</span>
+  <span class="tok-funcion">labs</span>(x <span class="tok-operador">=</span> <span class="tok-cadena">"Matrícula"</span>, y <span class="tok-operador">=</span> <span class="tok-cadena">"N escuelas"</span>, fill <span class="tok-operador">=</span> <span class="tok-palabra">NULL</span>) <span class="tok-operador">+</span>
+  <span class="tok-funcion">theme_slep</span>()
+
+(g_tasa <span class="tok-operador">+</span> g_dist) <span class="tok-operador">+</span>
+  <span class="tok-funcion">plot_layout</span>(guides <span class="tok-operador">=</span> <span class="tok-cadena">"collect"</span>) <span class="tok-operador">&amp;</span>
+  <span class="tok-funcion">theme</span>(legend.position <span class="tok-operador">=</span> <span class="tok-cadena">"bottom"</span>)</code></pre>
+    <p><code>guides = "collect"</code> junta las leyendas, y el operador <code>&amp;</code> aplica <code>legend.position</code> a ambos plots simultáneamente.</p>
+  </details>
+</div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 2</h4>
+  <p>Construye un título con énfasis: "Tasa de asistencia 2024: <span style="color:#0062A0">SLEP</span> vs <span style="color:#75924E">Región</span>". Sin leyenda redundante.</p>
+  <details><summary></summary>
+    <pre><code class="r"><span class="tok-funcion">library</span>(ggtext)
+
+<span class="tok-funcion">ggplot</span>(comparativo, <span class="tok-funcion">aes</span>(mes, tasa, color <span class="tok-operador">=</span> grupo)) <span class="tok-operador">+</span>
+  <span class="tok-funcion">geom_line</span>(linewidth <span class="tok-operador">=</span> <span class="tok-numero">1</span>) <span class="tok-operador">+</span>
+  <span class="tok-funcion">geom_point</span>(size <span class="tok-operador">=</span> <span class="tok-numero">2</span>) <span class="tok-operador">+</span>
+  <span class="tok-funcion">scale_color_manual</span>(values <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(
+    <span class="tok-cadena">"SLEP"</span>   <span class="tok-operador">=</span> <span class="tok-cadena">"#0062A0"</span>,
+    <span class="tok-cadena">"Región"</span> <span class="tok-operador">=</span> <span class="tok-cadena">"#75924E"</span>
+  )) <span class="tok-operador">+</span>
+  <span class="tok-funcion">scale_y_continuous</span>(labels <span class="tok-operador">=</span> scales<span class="tok-operador">::</span><span class="tok-funcion">percent_format</span>()) <span class="tok-operador">+</span>
+  <span class="tok-funcion">labs</span>(
+    title <span class="tok-operador">=</span> <span class="tok-cadena">"Tasa de asistencia 2024: &lt;span style='color:#0062A0'&gt;**SLEP**&lt;/span&gt; vs &lt;span style='color:#75924E'&gt;**Región**&lt;/span&gt;"</span>,
+    x <span class="tok-operador">=</span> <span class="tok-palabra">NULL</span>, y <span class="tok-operador">=</span> <span class="tok-palabra">NULL</span>
+  ) <span class="tok-operador">+</span>
+  <span class="tok-funcion">theme_slep</span>() <span class="tok-operador">+</span>
+  <span class="tok-funcion">theme</span>(
+    plot.title <span class="tok-operador">=</span> <span class="tok-funcion">element_markdown</span>(size <span class="tok-operador">=</span> <span class="tok-numero">14</span>),
+    legend.position <span class="tok-operador">=</span> <span class="tok-cadena">"none"</span>   <span class="tok-comentario"># ya no es necesaria</span>
+  )</code></pre>
+    <p>Los colores del título coinciden con los de las líneas. La leyenda se elimina explícitamente porque ya no aporta información.</p>
+  </details>
+</div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 3</h4>
+  <p>Replica G6 con datos sintéticos: una grilla 2×2 de barras apiladas comparando SLEP, Resto Valpo y No Adecuado en 4° básico y II medio, Lectura y Matemática.</p>
+  <details><summary></summary>
+    <pre><code class="r"><span class="tok-comentario"># Datos sintéticos (cuatro paneles)</span>
+generar_panel <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(curso, asignatura) {
+  tibble<span class="tok-operador">::</span><span class="tok-funcion">tibble</span>(
+    grupo <span class="tok-operador">=</span> <span class="tok-funcion">rep</span>(<span class="tok-funcion">c</span>(<span class="tok-cadena">"SLEP"</span>, <span class="tok-cadena">"Resto Valpo"</span>, <span class="tok-cadena">"NoAde"</span>), each <span class="tok-operador">=</span> <span class="tok-numero">3</span>),
+    estandar <span class="tok-operador">=</span> <span class="tok-funcion">rep</span>(<span class="tok-funcion">c</span>(<span class="tok-cadena">"Insuficiente"</span>, <span class="tok-cadena">"Elemental"</span>, <span class="tok-cadena">"Adecuado"</span>), <span class="tok-numero">3</span>),
+    porcentaje <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(
+      <span class="tok-numero">0.30</span>, <span class="tok-numero">0.45</span>, <span class="tok-numero">0.25</span>,   <span class="tok-comentario"># SLEP</span>
+      <span class="tok-numero">0.20</span>, <span class="tok-numero">0.40</span>, <span class="tok-numero">0.40</span>,   <span class="tok-comentario"># Resto Valpo</span>
+      <span class="tok-numero">0.55</span>, <span class="tok-numero">0.35</span>, <span class="tok-numero">0.10</span>    <span class="tok-comentario"># NoAde</span>
+    ),
+    curso <span class="tok-operador">=</span> curso,
+    asignatura <span class="tok-operador">=</span> asignatura
+  )
+}
+
+datos_g6 <span class="tok-operador">&lt;-</span> dplyr<span class="tok-operador">::</span><span class="tok-funcion">bind_rows</span>(
+  <span class="tok-funcion">generar_panel</span>(<span class="tok-cadena">"4° básico"</span>, <span class="tok-cadena">"Lectura"</span>),
+  <span class="tok-funcion">generar_panel</span>(<span class="tok-cadena">"4° básico"</span>, <span class="tok-cadena">"Matemática"</span>),
+  <span class="tok-funcion">generar_panel</span>(<span class="tok-cadena">"II medio"</span>,  <span class="tok-cadena">"Lectura"</span>),
+  <span class="tok-funcion">generar_panel</span>(<span class="tok-cadena">"II medio"</span>,  <span class="tok-cadena">"Matemática"</span>)
+)
+
+colores_estandar <span class="tok-operador">&lt;-</span> <span class="tok-funcion">c</span>(
+  <span class="tok-cadena">"Adecuado"</span>     <span class="tok-operador">=</span> <span class="tok-cadena">"#0062A0"</span>,
+  <span class="tok-cadena">"Elemental"</span>    <span class="tok-operador">=</span> <span class="tok-cadena">"#fef1c0"</span>,
+  <span class="tok-cadena">"Insuficiente"</span> <span class="tok-operador">=</span> <span class="tok-cadena">"#e8b4b4"</span>
+)
+
+construir_panel <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(df, titulo) {
+  <span class="tok-funcion">motor_v6_simce</span>(df, colores_estandar, titulo <span class="tok-operador">=</span> titulo)
+}
+
+g_a <span class="tok-operador">&lt;-</span> <span class="tok-funcion">construir_panel</span>(<span class="tok-funcion">generar_panel</span>(<span class="tok-cadena">"4° básico"</span>, <span class="tok-cadena">"Lectura"</span>),    <span class="tok-cadena">"4° básico · Lectura"</span>)
+g_b <span class="tok-operador">&lt;-</span> <span class="tok-funcion">construir_panel</span>(<span class="tok-funcion">generar_panel</span>(<span class="tok-cadena">"4° básico"</span>, <span class="tok-cadena">"Matemática"</span>), <span class="tok-cadena">"4° básico · Matemática"</span>)
+g_c <span class="tok-operador">&lt;-</span> <span class="tok-funcion">construir_panel</span>(<span class="tok-funcion">generar_panel</span>(<span class="tok-cadena">"II medio"</span>,  <span class="tok-cadena">"Lectura"</span>),    <span class="tok-cadena">"II medio · Lectura"</span>)
+g_d <span class="tok-operador">&lt;-</span> <span class="tok-funcion">construir_panel</span>(<span class="tok-funcion">generar_panel</span>(<span class="tok-cadena">"II medio"</span>,  <span class="tok-cadena">"Matemática"</span>), <span class="tok-cadena">"II medio · Matemática"</span>)
+
+g6 <span class="tok-operador">&lt;-</span> (g_a <span class="tok-operador">+</span> g_b) <span class="tok-operador">/</span> (g_c <span class="tok-operador">+</span> g_d) <span class="tok-operador">+</span>
+  <span class="tok-funcion">plot_annotation</span>(
+    title <span class="tok-operador">=</span> <span class="tok-cadena">"G6 · Distribución por estándar SIMCE, 2023"</span>,
+    subtitle <span class="tok-operador">=</span> <span class="tok-cadena">"SLEP Costa Central vs Resto Región vs No Adecuado"</span>,
+    caption <span class="tok-operador">=</span> <span class="tok-cadena">"Fuente: Agencia de Calidad de la Educación. Datos sintéticos."</span>
+  )
+
+<span class="tok-funcion">ggsave</span>(here<span class="tok-operador">::</span><span class="tok-funcion">here</span>(<span class="tok-cadena">"output"</span>, <span class="tok-cadena">"graficos"</span>, <span class="tok-cadena">"g6_demo.svg"</span>),
+       g6, width <span class="tok-operador">=</span> <span class="tok-numero">10</span>, height <span class="tok-operador">=</span> <span class="tok-numero">6</span>)</code></pre>
+    <p>La función <code>construir_panel</code> es solo un wrapper sobre <code>motor_v6_simce</code>. La composición 2×2 con patchwork es directa. Esto materializa lo pendiente que mencionaste: replicar motor v6 a G2-G5 y G6.</p>
+  </details>
+</div>
+
+<h2>Ejercicios propuestos</h2>
+
+<ol>
+  <li>Implementa <code>motor_v6_simce()</code> tal como aparece en este módulo, guárdalo en <code>R/funciones_grafico.R</code> de tu proyecto SIMCE, y reproduce G2 con datos reales.</li>
+  <li>Diseña un dashboard 2×2 con patchwork mostrando: serie temporal de asistencia, distribución por comuna, scatter matrícula-tasa, y top 10 escuelas con menor asistencia. Una sola leyenda compartida.</li>
+  <li>Reemplaza la leyenda de un gráfico tuyo con título estilizado en ggtext: usa los mismos colores que las líneas/puntos.</li>
+  <li>Investiga <code>geom_curve()</code> y úsalo para conectar dos puntos en un scatter con una flecha anotada (ej. "esta escuela mejoró de aquí a allá entre 2023 y 2024").</li>
+  <li>Investiga <code>scales::label_wrap()</code> y aplícalo a etiquetas largas de un eje X (nombres de escuelas que se montan unos sobre otros).</li>
+  <li>Toma uno de tus G1-G5 ya validados y verifica que pueda generarse con la función <code>motor_v6_simce</code>. Si hay diferencia, investiga por qué.</li>
+</ol>
+
+<h2>Cierre</h2>
+
+<p>El salto de este módulo no es técnico sino de mentalidad: los gráficos publicables no se hacen apilando opciones de ggplot, se hacen <strong>encapsulando patrones</strong>. Una vez que <code>motor_v6_simce()</code> vive en tu <code>R/funciones_grafico.R</code>, generar G2-G5 deja de ser trabajo de copy-paste y pasa a ser cinco llamadas de función. El siguiente módulo aplica el mismo principio a tablas: flextable y gt.</p>
+
+<nav class="nav-modulo">
+  <a href="12-ggplot2-gramatica.html" class="anterior">
+    <span class="etiqueta">Anterior</span>
+    Módulo 12 · ggplot2 gramática
+  </a>
+  <a href="14-tablas-flextable-gt.html" class="siguiente">
+    <span class="etiqueta">Siguiente</span>
+    Módulo 14 · Tablas: flextable y gt
+  </a>
+</nav>
+
+</main>
+</body>
+</html>

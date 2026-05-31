@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Glosario · Curso de R y Positron</title>
+<link rel="stylesheet" href="assets/estilos.css">
+<style>
+  .glosario-tabla { font-size: 0.88rem; }
+  .glosario-tabla code { font-size: 0.95em; }
+  .glosario-tabla td:nth-child(1) { white-space: nowrap; }
+  .glosario-tabla td:nth-child(3) { white-space: nowrap; text-align: center; }
+  .grupo-paquete {
+    background: var(--color-acento-claro);
+    color: var(--color-acento);
+    padding: 0.2em 0.8em;
+    border-radius: 3px;
+    font-family: var(--tipo-mono);
+    font-size: 0.78rem;
+    display: inline-block;
+    margin: 1.8rem 0 0.3rem;
+  }
+</style>
+</head>
+<body>
+<main class="contenedor">
+
+<a href="index.html" class="volver">Volver al índice</a>
+
+<h1>Glosario de funciones</h1>
+
+<p>Referencia cruzada de las funciones cubiertas en el curso, agrupadas por paquete y con el módulo donde se explican. No es exhaustivo: incluye las funciones que aparecen activamente en los módulos, no toda la API del paquete.</p>
+
+<p>Para buscar una función rápido, usa <code>Ctrl+F</code> / <code>⌘F</code> del navegador.</p>
+
+<div class="dato-clave"><strong>Convención</strong>
+La columna "Mód." indica el <strong>módulo principal donde se introduce</strong> la función. Muchas se usan en módulos posteriores también; aquí queda el ancla para volver a la explicación inicial.
+</div>
+
+<h2>R base</h2>
+
+<div class="grupo-paquete">base · estructuras y tipos</div>
+
+<table class="glosario-tabla">
+<thead><tr><th>Función</th><th>Para qué</th><th>Mód.</th></tr></thead>
+<tbody>
+<tr><td><code>c()</code></td><td>Crear vector</td><td>2</td></tr>
+<tr><td><code>list()</code></td><td>Crear lista (heterogénea)</td><td>2</td></tr>
+<tr><td><code>data.frame()</code></td><td>Crear data.frame base</td><td>2</td></tr>
+<tr><td><code>typeof()</code></td><td>Tipo de almacenamiento</td><td>2</td></tr>
+<tr><td><code>class()</code></td><td>Clase del objeto (cómo se comporta)</td><td>2</td></tr>
+<tr><td><code>attributes()</code></td><td>Metadatos del objeto</td><td>2</td></tr>
+<tr><td><code>str()</code></td><td>Radiografía estructural — herramienta diagnóstica clave</td><td>2</td></tr>
+<tr><td><code>length()</code></td><td>Largo del vector o lista</td><td>2</td></tr>
+<tr><td><code>dim()</code></td><td>Dimensiones de matriz/data.frame</td><td>2</td></tr>
+<tr><td><code>names()</code></td><td>Nombres de elementos o columnas</td><td>2</td></tr>
+<tr><td><code>summary()</code></td><td>Resumen estadístico</td><td>16</td></tr>
+<tr><td><code>head()</code> / <code>tail()</code></td><td>Primeras/últimas filas</td><td>2</td></tr>
+<tr><td><code>factor()</code></td><td>Crear factor con niveles</td><td>2</td></tr>
+<tr><td><code>levels()</code></td><td>Niveles de un factor</td><td>2</td></tr>
+<tr><td><code>as.integer()</code> / <code>as.numeric()</code> / <code>as.character()</code> / <code>as.Date()</code></td><td>Coerción de tipos</td><td>2</td></tr>
+<tr><td><code>is.na()</code> / <code>is.null()</code></td><td>Detectar valores faltantes</td><td>2</td></tr>
+<tr><td><code>identical()</code></td><td>Comparar objetos por contenido (vs <code>==</code>)</td><td>2</td></tr>
+</tbody>
+</table>
+
+<div class="grupo-paquete">base · subsetting</div>
+
+<table class="glosario-tabla">
+<thead><tr><th>Función</th><th>Para qué</th><th>Mód.</th></tr></thead>
+<tbody>
+<tr><td><code>[ ]</code></td><td>Extraer preservando estructura</td><td>3</td></tr>
+<tr><td><code>[[ ]]</code></td><td>Extraer un elemento sin envoltura</td><td>3</td></tr>
+<tr><td><code>$</code></td><td>Atajo para extraer por nombre literal</td><td>3</td></tr>
+<tr><td><code>which()</code></td><td>Convertir lógico a índices posicionales</td><td>3</td></tr>
+<tr><td><code>order()</code></td><td>Ordenar (devuelve permutación)</td><td>3</td></tr>
+<tr><td><code>duplicated()</code></td><td>Marcar valores duplicados</td><td>3</td></tr>
+<tr><td><code>setdiff()</code> / <code>intersect()</code> / <code>union()</code></td><td>Operaciones de conjuntos</td><td>9</td></tr>
+</tbody>
+</table>
+
+<div class="grupo-paquete">base · funciones y flujo</div>
+
+<table class="glosario-tabla">
+<thead><tr><th>Función</th><th>Para qué</th><th>Mód.</th></tr></thead>
+<tbody>
+<tr><td><code>function() { }</code></td><td>Definir función</td><td>4</td></tr>
+<tr><td><code>\(x) ...</code></td><td>Función anónima (lambda, R 4.1+)</td><td>4</td></tr>
+<tr><td><code>return()</code></td><td>Salida explícita (early return)</td><td>4</td></tr>
+<tr><td><code>stop()</code> / <code>warning()</code> / <code>message()</code></td><td>Errores, advertencias, mensajes</td><td>9</td></tr>
+<tr><td><code>stopifnot()</code></td><td>Aserciones simples</td><td>9</td></tr>
+<tr><td><code>tryCatch()</code></td><td>Manejo de errores</td><td>9</td></tr>
+<tr><td><code>sapply()</code> / <code>lapply()</code> / <code>vapply()</code></td><td>Aplicar función a elementos</td><td>4</td></tr>
+<tr><td><code>ifelse()</code></td><td>Condicional vectorizado</td><td>4</td></tr>
+<tr><td><code>do.call()</code></td><td>Llamar función con lista de argumentos</td><td>9</td></tr>
+<tr><td><code>seq()</code> / <code>seq_along()</code> / <code>seq_len()</code></td><td>Secuencias</td><td>4</td></tr>
+<tr><td><code>|&gt;</code></td><td>Pipe nativo</td><td>5</td></tr>
+<tr><td><code>_</code></td><td>Placeholder del pipe nativo</td><td>5</td></tr>
+</tbody>
+</table>
+
+<div class="grupo-paquete">base · estadística</div>
+
+<table class="glosario-tabla">
+<thead><tr><th>Función</th><th>Para qué</th><th>Mód.</th></tr></thead>
+<tbody>
+<tr><td><code>mean()</code> / <code>median()</code></td><td>Tendencia central</td><td>16</td></tr>
+<tr><td><code>sd()</code> / <code>var()</code></td><td>Desviación, varianza</td><td>16</td></tr>
+<tr><td><code>quantile()</code> / <code>IQR()</code></td><td>Cuantiles, rango intercuartil</td><td>16</td></tr>
+<tr><td><code>cor()</code> / <code>cor.test()</code></td><td>Correlación</td><td>16</td></tr>
+<tr><td><code>t.test()</code></td><td>Test t (medias)</td><td>16</td></tr>
+<tr><td><code>wilcox.test()</code></td><td>Test no paramétrico (Wilcoxon/Mann-Whitney)</td><td>16</td></tr>
+<tr><td><code>chisq.test()</code> / <code>fisher.test()</code></td><td>Independencia categórica</td><td>16</td></tr>
+<tr><td><code>aov()</code></td><td>ANOVA</td><td>16</td></tr>
+<tr><td><code>TukeyHSD()</code></td><td>Comparaciones múltiples post-ANOVA</td><td>16</td></tr>
+<tr><td><code>kruskal.test()</code></td><td>ANOVA no paramétrico</td><td>16</td></tr>
+<tr><td><code>lm()</code></td><td>Regresión lineal</td><td>16</td></tr>
+<tr><td><code>shapiro.test()</code></td><td>Test de normalidad</td><td>16</td></tr>
+</tbody>
+</table>
+
+<h2>Tidyverse</h2>
+
+<div class="grupo-paquete">dplyr</div>
+
+<table class="glosario-tabla">
+<thead><tr><th>Función</th><th>Para qué</th><th>Mód.</th></tr></thead>
+<tbody>
+<tr><td><code>filter()</code></td><td>Seleccionar filas</td><td>6</td></tr>
+<tr><td><code>mutate()</code></td><td>Crear o modificar columnas</td><td>6</td></tr>
+<tr><td><code>summarise()</code></td><td>Colapsar a una fila por grupo</td><td>6</td></tr>
+<tr><td><code>select()</code></td><td>Seleccionar columnas</td><td>6</td></tr>
+<tr><td><code>arrange()</code> / <code>desc()</code></td><td>Ordenar filas</td><td>6</td></tr>
+<tr><td><code>rename()</code> / <code>rename_with()</code></td><td>Renombrar columnas</td><td>6</td></tr>
+<tr><td><code>distinct()</code></td><td>Filas únicas</td><td>6</td></tr>
+<tr><td><code>count()</code> / <code>tally()</code></td><td>Conteos por grupo</td><td>6</td></tr>
+<tr><td><code>group_by()</code> / <code>ungroup()</code></td><td>Agrupar (forma antigua — preferir <code>.by</code>)</td><td>6</td></tr>
+<tr><td><code>.by</code> (argumento)</td><td>Agrupar localmente sin persistencia</td><td>6</td></tr>
+<tr><td><code>across()</code></td><td>Aplicar función a múltiples columnas</td><td>6</td></tr>
+<tr><td><code>where()</code></td><td>Selección por predicado (<code>where(is.numeric)</code>)</td><td>6</td></tr>
+<tr><td><code>if_any()</code> / <code>if_all()</code></td><td>Filtrar por condición en múltiples columnas</td><td>6</td></tr>
+<tr><td><code>starts_with()</code> / <code>ends_with()</code> / <code>contains()</code> / <code>matches()</code></td><td>Selección por patrón</td><td>6</td></tr>
+<tr><td><code>case_when()</code></td><td>Múltiples condiciones if/else vectorizadas</td><td>6</td></tr>
+<tr><td><code>if_else()</code></td><td>Condicional tipo-seguro (vs <code>ifelse</code>)</td><td>6</td></tr>
+<tr><td><code>n()</code> / <code>n_distinct()</code></td><td>Conteo dentro de summarise/mutate</td><td>6</td></tr>
+<tr><td><code>slice_max()</code> / <code>slice_min()</code> / <code>slice_head()</code> / <code>slice_tail()</code> / <code>slice_sample()</code></td><td>Filas extremas o muestreo</td><td>6</td></tr>
+<tr><td><code>left_join()</code> / <code>inner_join()</code> / <code>full_join()</code></td><td>Joins</td><td>6</td></tr>
+<tr><td><code>semi_join()</code> / <code>anti_join()</code></td><td>Filtros por presencia en otra tabla</td><td>6</td></tr>
+<tr><td><code>pull()</code></td><td>Extraer columna como vector</td><td>3</td></tr>
+<tr><td><code>bind_rows()</code> / <code>bind_cols()</code></td><td>Apilar tibbles</td><td>4</td></tr>
+<tr><td><code>lag()</code> / <code>lead()</code></td><td>Valores rezagados/adelantados</td><td>19</td></tr>
+<tr><td><code>cumsum()</code> / <code>cummax()</code></td><td>Acumulados</td><td>4</td></tr>
+<tr><td><code>{{ }}</code> (embracing)</td><td>Pasar columnas como argumento a funciones</td><td>9</td></tr>
+<tr><td><code>.data[[ ]]</code></td><td>Acceder a columna por string</td><td>9</td></tr>
+</tbody>
+</table>
+
+<div class="grupo-paquete">tidyr</div>
+
+<table class="glosario-tabla">
+<thead><tr><th>Función</th><th>Para qué</th><th>Mód.</th></tr></thead>
+<tbody>
+<tr><td><code>pivot_longer()</code></td><td>Ancho → largo</td><td>7</td></tr>
+<tr><td><code>pivot_wider()</code></td><td>Largo → ancho</td><td>7</td></tr>
+<tr><td><code>separate()</code> / <code>unite()</code></td><td>Separar o unir columnas</td><td>7</td></tr>
+<tr><td><code>complete()</code></td><td>Completar combinaciones faltantes</td><td>7</td></tr>
+<tr><td><code>fill()</code></td><td>Propagar valores hacia adelante/atrás</td><td>7</td></tr>
+<tr><td><code>drop_na()</code></td><td>Eliminar filas con NA</td><td>7</td></tr>
+<tr><td><code>tribble()</code></td><td>Crear tibble inline orientado a filas</td><td>7</td></tr>
+</tbody>
+</table>
+
+<div class="grupo-paquete">stringr</div>
+
+<table class="glosario-tabla">
+<thead><tr><th>Función</th><th>Para qué</th><th>Mód.</th></tr></thead>
+<tbody>
+<tr><td><code>str_detect()</code></td><td>Detectar patrón (TRUE/FALSE)</td><td>7</td></tr>
+<tr><td><code>str_extract()</code> / <code>str_extract_all()</code></td><td>Extraer coincidencias</td><td>7</td></tr>
+<tr><td><code>str_replace()</code> / <code>str_replace_all()</code></td><td>Reemplazar</td><td>7</td></tr>
+<tr><td><code>str_split()</code></td><td>Dividir por separador</td><td>7</td></tr>
+<tr><td><code>str_pad()</code> / <code>str_trim()</code> / <code>str_squish()</code></td><td>Padding y limpieza de espacios</td><td>7</td></tr>
+<tr><td><code>str_to_lower()</code> / <code>str_to_upper()</code> / <code>str_to_title()</code></td><td>Cambio de caso</td><td>7</td></tr>
+<tr><td><code>str_glue()</code></td><td>Interpolación de strings</td><td>7</td></tr>
+</tbody>
+</table>
+
+<div class="grupo-paquete">lubridate</div>
+
+<table class="glosario-tabla">
+<thead><tr><th>Función</th><th>Para qué</th><th>Mód.</th></tr></thead>
+<tbody>
+<tr><td><code>ymd()</code> / <code>dmy()</code> / <code>mdy()</code></td><td>Parsing de fechas</td><td>7</td></tr>
+<tr><td><code>ymd_hms()</code> / <code>dmy_hm()</code></td><td>Parsing de fecha-hora</td><td>7</td></tr>
+<tr><td><code>year()</code> / <code>month()</code> / <code>day()</code> / <code>wday()</code></td><td>Componentes de una fecha</td><td>7</td></tr>
+<tr><td><code>days()</code> / <code>months()</code> / <code>years()</code></td><td>Duraciones para aritmética</td><td>7</td></tr>
+<tr><td><code>%m+%</code> / <code>%m-%</code></td><td>Suma/resta robusta a fin de mes</td><td>19</td></tr>
+<tr><td><code>floor_date()</code> / <code>ceiling_date()</code></td><td>Truncar a unidad</td><td>19</td></tr>
+<tr><td><code>interval()</code> / <code>%--%</code></td><td>Construir intervalos de tiempo</td><td>19</td></tr>
+</tbody>
+</table>
+
+<div class="grupo-paquete">forcats</div>
+
+<table class="glosario-tabla">
+<thead><tr><th>Función</th><th>Para qué</th><th>Mód.</th></tr></thead>
+<tbody>
+<tr><td><code>fct_reorder()</code></td><td>Reordenar niveles según otra variable</td><td>7</td></tr>
+<tr><td><code>fct_infreq()</code></td><td>Reordenar por frecuencia</td><td>7</td></tr>
+<tr><td><code>fct_lump_n()</code> / <code>fct_lump_prop()</code></td><td>Agrupar niveles raros en "Otros"</td><td>7</td></tr>
+<tr><td><code>fct_recode()</code></td><td>Renombrar niveles</td><td>7</td></tr>
+<tr><td><code>fct_collapse()</code></td><td>Colapsar varios niveles en uno</td><td>7</td></tr>
+</tbody>
+</table>
+
+<div class="grupo-paquete">purrr</div>
+
+<table class="glosario-tabla">
+<thead><tr><th>Función</th><th>Para qué</th><th>Mód.</th></tr></thead>
+<tbody>
+<tr><td><code>map()</code></td><td>Aplicar función a cada elemento (devuelve lista)</td><td>4</td></tr>
+<tr><td><code>map_dbl()</code> / <code>map_int()</code> / <code>map_chr()</code> / <code>map_lgl()</code></td><td>Variantes tipo-seguras</td><td>4</td></tr>
+<tr><td><code>map_dfr()</code> / <code>list_rbind()</code></td><td>Aplicar y apilar como filas</td><td>4</td></tr>
+<tr><td><code>walk()</code></td><td>Aplicar por efectos secundarios (no devuelve)</td><td>9</td></tr>
+<tr><td><code>set_names()</code></td><td>Nombrar elementos de lista o vector</td><td>4</td></tr>
+<tr><td><code>pmap()</code></td><td>Aplicar función a múltiples argumentos paralelos</td><td>4</td></tr>
+</tbody>
+</table>
+
+<div class="grupo-paquete">readr / readxl / writexl</div>
+
+<table class="glosario-tabla">
+<thead><tr><th>Función</th><th>Para qué</th><th>Mód.</th></tr></thead>
+<tbody>
+<tr><td><code>read_csv()</code> / <code>write_csv()</code></td><td>Leer/escribir CSV (separador <code>,</code>)</td><td>7</td></tr>
+<tr><td><code>read_csv2()</code></td><td>Variante europea (separador <code>;</code>, decimal <code>,</code>)</td><td>2</td></tr>
+<tr><td><code>read_excel()</code></td><td>Leer Excel</td><td>7</td></tr>
+<tr><td><code>write_xlsx()</code></td><td>Escribir Excel</td><td>22</td></tr>
+</tbody>
+</table>
+
+<h2>Visualización y entregables</h2>
+
+<div class="grupo-paquete">ggplot2</div>
+
+<table class="glosario-tabla">
+<thead><tr><th>Función</th><th>Para qué</th><th>Mód.</th></tr></thead>
+<tbody>
+<tr><td><code>ggplot()</code></td><td>Inicializar gráfico</td><td>12</td></tr>
+<tr><td><code>aes()</code></td><td>Mapeo estético (variable → visual)</td><td>12</td></tr>
+<tr><td><code>geom_point()</code></td><td>Scatter</td><td>12</td></tr>
+<tr><td><code>geom_line()</code></td><td>Líneas (series)</td><td>12</td></tr>
+<tr><td><code>geom_col()</code> / <code>geom_bar()</code></td><td>Barras (valor / conteo)</td><td>12</td></tr>
+<tr><td><code>geom_boxplot()</code></td><td>Distribución por grupo</td><td>12</td></tr>
+<tr><td><code>geom_histogram()</code> / <code>geom_density()</code></td><td>Distribución univariada</td><td>12</td></tr>
+<tr><td><code>geom_smooth()</code></td><td>Línea de tendencia</td><td>12</td></tr>
+<tr><td><code>geom_text()</code> / <code>geom_label()</code></td><td>Texto sobre datos</td><td>12</td></tr>
+<tr><td><code>geom_hline()</code> / <code>geom_vline()</code></td><td>Líneas de referencia</td><td>12</td></tr>
+<tr><td><code>geom_rect()</code></td><td>Rectángulos (bandas, motor v6)</td><td>13</td></tr>
+<tr><td><code>annotate()</code></td><td>Anotaciones puntuales no atadas a datos</td><td>12</td></tr>
+<tr><td><code>scale_*_continuous()</code> / <code>scale_*_discrete()</code></td><td>Escalas numéricas/categóricas</td><td>12</td></tr>
+<tr><td><code>scale_*_manual()</code></td><td>Mapeo manual de valores a estética</td><td>12</td></tr>
+<tr><td><code>scale_*_brewer()</code> / <code>scale_*_viridis_*()</code></td><td>Paletas predefinidas</td><td>12</td></tr>
+<tr><td><code>scale_*_identity()</code></td><td>Tomar valores como literales (hex en columna)</td><td>13</td></tr>
+<tr><td><code>facet_wrap()</code> / <code>facet_grid()</code></td><td>Grillas de sub-gráficos</td><td>12</td></tr>
+<tr><td><code>coord_cartesian()</code> / <code>coord_flip()</code> / <code>coord_fixed()</code></td><td>Sistema de coordenadas</td><td>12</td></tr>
+<tr><td><code>labs()</code></td><td>Títulos y etiquetas</td><td>12</td></tr>
+<tr><td><code>theme_minimal()</code> / <code>theme_classic()</code> / <code>theme_void()</code></td><td>Temas completos</td><td>12</td></tr>
+<tr><td><code>theme()</code></td><td>Ajustes finos de elementos</td><td>12</td></tr>
+<tr><td><code>element_text()</code> / <code>element_blank()</code> / <code>element_rect()</code></td><td>Elementos de tema</td><td>12</td></tr>
+<tr><td><code>ggsave()</code></td><td>Exportar a archivo (SVG, PNG, PDF)</td><td>12</td></tr>
+</tbody>
+</table>
+
+<div class="grupo-paquete">ggtext / patchwork</div>
+
+<table class="glosario-tabla">
+<thead><tr><th>Función</th><th>Para qué</th><th>Mód.</th></tr></thead>
+<tbody>
+<tr><td><code>element_markdown()</code></td><td>Texto con HTML/Markdown en títulos y ejes</td><td>13</td></tr>
+<tr><td><code>geom_richtext()</code> / <code>geom_textbox()</code></td><td>Texto rico dentro del plot</td><td>13</td></tr>
+<tr><td><code>+</code> / <code>/</code> (operadores patchwork)</td><td>Componer plots lado a lado / apilados</td><td>13</td></tr>
+<tr><td><code>plot_layout()</code></td><td>Configurar grilla, anchos, leyendas</td><td>13</td></tr>
+<tr><td><code>plot_annotation()</code></td><td>Título/subtítulo global a una composición</td><td>13</td></tr>
+<tr><td><code>&amp;</code> (patchwork)</td><td>Aplicar tema a todos los plots de la composición</td><td>13</td></tr>
+</tbody>
+</table>
+
+<div class="grupo-paquete">flextable / gt</div>
+
+<table class="glosario-tabla">
+<thead><tr><th>Función</th><th>Para qué</th><th>Mód.</th></tr></thead>
+<tbody>
+<tr><td><code>flextable()</code></td><td>Crear flextable desde data.frame</td><td>14</td></tr>
+<tr><td><code>set_header_labels()</code></td><td>Etiquetas de columnas en header</td><td>14</td></tr>
+<tr><td><code>add_header_row()</code></td><td>Headers de múltiples niveles</td><td>14</td></tr>
+<tr><td><code>align()</code> / <code>bold()</code> / <code>fontsize()</code> / <code>font()</code></td><td>Estilos tipográficos</td><td>14</td></tr>
+<tr><td><code>bg()</code></td><td>Color de fondo condicional</td><td>14</td></tr>
+<tr><td><code>hline_top()</code> / <code>hline_bottom()</code> / <code>border_remove()</code></td><td>Bordes</td><td>14</td></tr>
+<tr><td><code>merge_v()</code> / <code>merge_h()</code></td><td>Combinar celdas</td><td>14</td></tr>
+<tr><td><code>colformat_double()</code> / <code>colformat_int()</code> / <code>colformat_date()</code></td><td>Formato de columnas numéricas y fechas</td><td>14</td></tr>
+<tr><td><code>autofit()</code> / <code>height_all()</code></td><td>Ajuste de anchos y alturas</td><td>14</td></tr>
+<tr><td><code>gt()</code></td><td>Crear gt desde data.frame</td><td>14</td></tr>
+<tr><td><code>tab_header()</code> / <code>cols_label()</code></td><td>Títulos y etiquetas en gt</td><td>14</td></tr>
+<tr><td><code>fmt_percent()</code> / <code>fmt_integer()</code></td><td>Formato gt</td><td>14</td></tr>
+<tr><td><code>data_color()</code></td><td>Coloreo condicional en gt</td><td>14</td></tr>
+</tbody>
+</table>
+
+<div class="grupo-paquete">quarto</div>
+
+<table class="glosario-tabla">
+<thead><tr><th>Función</th><th>Para qué</th><th>Mód.</th></tr></thead>
+<tbody>
+<tr><td><code>quarto::quarto_render()</code></td><td>Renderizar .qmd programáticamente</td><td>15</td></tr>
+<tr><td><code>params$...</code></td><td>Acceder a parámetros del .qmd</td><td>15</td></tr>
+<tr><td>Opciones de chunk: <code>echo</code>, <code>eval</code>, <code>include</code>, <code>fig-cap</code>, <code>tbl-cap</code>, <code>label</code></td><td>Controlar comportamiento del chunk</td><td>15</td></tr>
+</tbody>
+</table>
+
+<h2>Estadística avanzada</h2>
+
+<div class="grupo-paquete">lme4 / lmerTest / broom.mixed</div>
+
+<table class="glosario-tabla">
+<thead><tr><th>Función</th><th>Para qué</th><th>Mód.</th></tr></thead>
+<tbody>
+<tr><td><code>lmer()</code></td><td>Modelo lineal mixto</td><td>18</td></tr>
+<tr><td><code>glmer()</code></td><td>Modelo lineal mixto generalizado</td><td>18</td></tr>
+<tr><td><code>(1 | grupo)</code></td><td>Sintaxis de intercepto aleatorio</td><td>18</td></tr>
+<tr><td><code>(1 + x | grupo)</code></td><td>Pendiente aleatoria</td><td>18</td></tr>
+<tr><td><code>ranef()</code> / <code>fixef()</code></td><td>Extraer efectos aleatorios / fijos</td><td>18</td></tr>
+<tr><td><code>VarCorr()</code></td><td>Componentes de varianza</td><td>18</td></tr>
+<tr><td><code>performance::icc()</code></td><td>Coeficiente de correlación intraclase</td><td>18</td></tr>
+<tr><td><code>broom::tidy()</code> / <code>glance()</code> / <code>augment()</code></td><td>Tibbles desde modelos</td><td>16</td></tr>
+<tr><td><code>broom.mixed::tidy()</code></td><td>Tibble desde lmer (efectos fijos/aleatorios)</td><td>18</td></tr>
+<tr><td><code>performance::check_model()</code></td><td>Diagnósticos visuales</td><td>18</td></tr>
+</tbody>
+</table>
+
+<div class="grupo-paquete">supervivencia y series</div>
+
+<table class="glosario-tabla">
+<thead><tr><th>Función</th><th>Para qué</th><th>Mód.</th></tr></thead>
+<tbody>
+<tr><td><code>survival::Surv()</code></td><td>Construir objeto de supervivencia</td><td>19</td></tr>
+<tr><td><code>survival::survfit()</code></td><td>Estimación Kaplan-Meier</td><td>19</td></tr>
+<tr><td><code>survminer::ggsurvplot()</code></td><td>Visualizar curvas de supervivencia</td><td>19</td></tr>
+<tr><td><code>slider::slide_dbl()</code></td><td>Ventana móvil sobre vector</td><td>19</td></tr>
+<tr><td><code>slider::slide_index_dbl()</code></td><td>Ventana móvil por fecha (no por filas)</td><td>19</td></tr>
+</tbody>
+</table>
+
+<div class="grupo-paquete">survey</div>
+
+<table class="glosario-tabla">
+<thead><tr><th>Función</th><th>Para qué</th><th>Mód.</th></tr></thead>
+<tbody>
+<tr><td><code>svydesign()</code></td><td>Declarar diseño muestral</td><td>20</td></tr>
+<tr><td><code>svymean()</code> / <code>svytotal()</code> / <code>svyquantile()</code></td><td>Estimaciones ponderadas</td><td>20</td></tr>
+<tr><td><code>svyby()</code></td><td>Estimaciones por subgrupo</td><td>20</td></tr>
+<tr><td><code>svyttest()</code> / <code>svychisq()</code></td><td>Pruebas ponderadas</td><td>20</td></tr>
+<tr><td><code>svyglm()</code></td><td>Regresión con diseño muestral</td><td>20</td></tr>
+</tbody>
+</table>
+
+<h2>Infraestructura</h2>
+
+<div class="grupo-paquete">here / renv / janitor</div>
+
+<table class="glosario-tabla">
+<thead><tr><th>Función</th><th>Para qué</th><th>Mód.</th></tr></thead>
+<tbody>
+<tr><td><code>here::here()</code></td><td>Construir rutas relativas a raíz de proyecto</td><td>8</td></tr>
+<tr><td><code>renv::init()</code> / <code>snapshot()</code> / <code>restore()</code> / <code>status()</code></td><td>Gestión de paquetes</td><td>8</td></tr>
+<tr><td><code>janitor::clean_names()</code></td><td>Normalizar nombres de columnas</td><td>7</td></tr>
+<tr><td><code>janitor::remove_empty()</code></td><td>Eliminar filas/columnas vacías</td><td>7</td></tr>
+<tr><td><code>janitor::get_dupes()</code></td><td>Detectar duplicados</td><td>7</td></tr>
+<tr><td><code>janitor::tabyl()</code></td><td>Tabla cruzada con porcentajes</td><td>7</td></tr>
+<tr><td><code>janitor::excel_numeric_to_date()</code></td><td>Convertir serial Excel a Date</td><td>7</td></tr>
+</tbody>
+</table>
+
+<div class="grupo-paquete">testthat / lintr / styler / cli</div>
+
+<table class="glosario-tabla">
+<thead><tr><th>Función</th><th>Para qué</th><th>Mód.</th></tr></thead>
+<tbody>
+<tr><td><code>testthat::test_that()</code></td><td>Bloque de tests</td><td>11</td></tr>
+<tr><td><code>testthat::expect_*()</code></td><td>Aserciones (equal, s3_class, named, etc.)</td><td>11</td></tr>
+<tr><td><code>lintr::lint()</code> / <code>lint_dir()</code></td><td>Detectar problemas de estilo</td><td>11</td></tr>
+<tr><td><code>styler::style_dir()</code> / <code>style_file()</code></td><td>Reformatear código automáticamente</td><td>11</td></tr>
+<tr><td><code>cli::cli_abort()</code> / <code>cli_warn()</code> / <code>cli_inform()</code></td><td>Mensajes con formato y colores</td><td>9</td></tr>
+<tr><td><code>profvis::profvis()</code></td><td>Profiling visual de código</td><td>17</td></tr>
+<tr><td><code>bench::mark()</code></td><td>Benchmarking</td><td>17</td></tr>
+<tr><td><code>waldo::compare()</code></td><td>Comparar objetos con diff legible</td><td>11</td></tr>
+</tbody>
+</table>
+
+<div class="grupo-paquete">datos masivos</div>
+
+<table class="glosario-tabla">
+<thead><tr><th>Función</th><th>Para qué</th><th>Mód.</th></tr></thead>
+<tbody>
+<tr><td><code>dtplyr::lazy_dt()</code></td><td>Convertir tibble a data.table lazy con sintaxis dplyr</td><td>17</td></tr>
+<tr><td><code>dtplyr::show_query()</code></td><td>Ver código data.table generado</td><td>17</td></tr>
+<tr><td><code>arrow::open_dataset()</code> / <code>read_parquet()</code> / <code>write_parquet()</code></td><td>Trabajar con Parquet</td><td>17</td></tr>
+<tr><td><code>collect()</code></td><td>Materializar query lazy a tibble en memoria</td><td>17</td></tr>
+</tbody>
+</table>
+
+<h2>Shiny</h2>
+
+<div class="grupo-paquete">shiny — UI</div>
+
+<table class="glosario-tabla">
+<thead><tr><th>Función</th><th>Para qué</th><th>Mód.</th></tr></thead>
+<tbody>
+<tr><td><code>fluidPage()</code></td><td>Layout fluido básico</td><td>21</td></tr>
+<tr><td><code>sidebarLayout()</code> / <code>sidebarPanel()</code> / <code>mainPanel()</code></td><td>Layout con sidebar</td><td>21</td></tr>
+<tr><td><code>tabsetPanel()</code> / <code>tabPanel()</code></td><td>Tabs</td><td>21</td></tr>
+<tr><td><code>bslib::page_sidebar()</code> / <code>card()</code> / <code>layout_columns()</code></td><td>Layouts modernos con Bootstrap 5</td><td>22</td></tr>
+<tr><td><code>selectInput()</code> / <code>radioButtons()</code> / <code>checkboxGroupInput()</code></td><td>Inputs categóricos</td><td>21</td></tr>
+<tr><td><code>sliderInput()</code> / <code>numericInput()</code> / <code>textInput()</code></td><td>Inputs numéricos/texto</td><td>21</td></tr>
+<tr><td><code>dateInput()</code> / <code>dateRangeInput()</code> / <code>fileInput()</code></td><td>Fecha y archivos</td><td>21</td></tr>
+<tr><td><code>actionButton()</code> / <code>downloadButton()</code></td><td>Acciones y descarga</td><td>21</td></tr>
+<tr><td><code>plotOutput()</code> / <code>tableOutput()</code> / <code>textOutput()</code> / <code>uiOutput()</code></td><td>Espacios para outputs</td><td>21</td></tr>
+</tbody>
+</table>
+
+<div class="grupo-paquete">shiny — server</div>
+
+<table class="glosario-tabla">
+<thead><tr><th>Función</th><th>Para qué</th><th>Mód.</th></tr></thead>
+<tbody>
+<tr><td><code>renderPlot()</code> / <code>renderTable()</code> / <code>renderText()</code> / <code>renderUI()</code></td><td>Generar outputs reactivos</td><td>21</td></tr>
+<tr><td><code>reactive()</code></td><td>Cómputo reactivo cacheable</td><td>21</td></tr>
+<tr><td><code>eventReactive()</code></td><td>Reactivo gatillado por evento específico</td><td>21</td></tr>
+<tr><td><code>observe()</code> / <code>observeEvent()</code></td><td>Efectos secundarios reactivos</td><td>21</td></tr>
+<tr><td><code>isolate()</code></td><td>Leer reactivo sin crear dependencia</td><td>21</td></tr>
+<tr><td><code>req()</code> / <code>validate()</code> / <code>need()</code></td><td>Validación de inputs</td><td>21</td></tr>
+<tr><td><code>downloadHandler()</code></td><td>Lógica para generar archivo descargable</td><td>21</td></tr>
+<tr><td><code>bindCache()</code></td><td>Cachear reactivo según valores de input</td><td>22</td></tr>
+<tr><td><code>showNotification()</code> / <code>showModal()</code></td><td>Notificaciones y modales</td><td>21</td></tr>
+<tr><td><code>shinyApp()</code></td><td>Ensamblar UI + server</td><td>21</td></tr>
+</tbody>
+</table>
+
+<div class="grupo-paquete">shiny — módulos</div>
+
+<table class="glosario-tabla">
+<thead><tr><th>Función</th><th>Para qué</th><th>Mód.</th></tr></thead>
+<tbody>
+<tr><td><code>NS()</code></td><td>Crear namespace dentro de un módulo</td><td>22</td></tr>
+<tr><td><code>moduleServer()</code></td><td>Definir server de un módulo</td><td>22</td></tr>
+<tr><td><code>DT::renderDT()</code> / <code>DT::DTOutput()</code></td><td>Tablas interactivas</td><td>21</td></tr>
+</tbody>
+</table>
+
+<a href="index.html" class="volver" style="margin-top:3rem;display:inline-block">Volver al índice</a>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Módulo 1 · Positron como entorno — Curso de R y Positron</title>
+<link rel="stylesheet" href="../assets/estilos.css">
+</head>
+<body>
+<main class="contenedor">
+
+<a href="../index.html" class="volver">Volver al índice</a>
+
+<div class="modulo-meta">
+  Módulo 1 <span class="tipo">Fundamental</span>
+</div>
+<h1>Positron como entorno de trabajo</h1>
+
+<div class="ficha">
+  <dl>
+    <dt>Objetivo</dt><dd>Operar Positron con fluidez para desarrollo R y Quarto.</dd>
+    <dt>Duración</dt><dd>3 h</dd>
+    <dt>Prerrequisitos</dt><dd>Ninguno.</dd>
+    <dt>Criterio de dominio</dt><dd>Crear un proyecto Positron con renv inicializado, abrir un .qmd y renderizarlo a Word.</dd>
+    <dt>Anclaje real</dt><dd>Setup del repositorio de minutas técnicas SLEP.</dd>
+  </dl>
+</div>
+
+<h2>Introducción</h2>
+
+<p>Positron es el IDE que reemplazará a RStudio para análisis de datos. Está construido sobre la base de VS Code, lo que significa dos cosas relevantes: por un lado, hereda un ecosistema maduro de extensiones, paletas de comandos y atajos; por otro, sus convenciones son distintas a RStudio en aspectos que pueden frustrar si vienes de ese mundo.</p>
+
+<p>Este módulo no enseña R: enseña a moverte en el entorno donde harás todo el resto del curso. Es corto pero crítico. Si no controlas Positron, cada ejercicio futuro tendrá fricción innecesaria.</p>
+
+<h2>Contenido</h2>
+
+<h3>1. Anatomía de la ventana</h3>
+
+<p>Positron muestra por defecto cuatro zonas: el <strong>Editor</strong> (centro), el <strong>Panel lateral izquierdo</strong> (explorador de archivos, búsqueda, control de versiones, extensiones), la <strong>Consola y Terminal</strong> (abajo) y el <strong>Pane lateral derecho</strong>, que es la novedad clave frente a VS Code: ahí viven el <em>Variables Pane</em> (equivalente al Environment de RStudio), el <em>Plots Pane</em> y el <em>Viewer</em> para HTML y documentos renderizados.</p>
+
+<div class="dato-clave"><strong>Diferencia con RStudio</strong>
+En RStudio el Environment muestra todos los objetos. En Positron, el <strong>Variables Pane</strong> los muestra pero también permite expandirlos jerárquicamente sin necesidad de hacer <code>View()</code>. Para tibbles grandes el panel es más rápido que <code>View()</code>.
+</div>
+
+<h3>2. Atajos esenciales</h3>
+
+<p>Memoriza estos diez. El tiempo invertido se recupera en la primera sesión.</p>
+
+<table>
+<thead><tr><th>Atajo (macOS / Windows)</th><th>Acción</th></tr></thead>
+<tbody>
+<tr><td><code>⌘⇧P</code> / <code>Ctrl+Shift+P</code></td><td>Paleta de comandos (entrada universal a todo)</td></tr>
+<tr><td><code>⌘P</code> / <code>Ctrl+P</code></td><td>Buscar archivo por nombre</td></tr>
+<tr><td><code>⌘↵</code> / <code>Ctrl+Enter</code></td><td>Ejecutar línea o selección en consola</td></tr>
+<tr><td><code>⌃⌥↵</code> / <code>Ctrl+Alt+Enter</code></td><td>Ejecutar chunk de Quarto/RMarkdown</td></tr>
+<tr><td><code>⌥⌘0</code> / <code>Ctrl+Alt+0</code></td><td>Mostrar/ocultar panel derecho</td></tr>
+<tr><td><code>⌃`</code></td><td>Mostrar/ocultar terminal</td></tr>
+<tr><td><code>⌘B</code> / <code>Ctrl+B</code></td><td>Mostrar/ocultar panel izquierdo</td></tr>
+<tr><td><code>F2</code></td><td>Renombrar símbolo (refactor)</td></tr>
+<tr><td><code>F12</code></td><td>Ir a definición de función</td></tr>
+<tr><td><code>⌘/</code> / <code>Ctrl+/</code></td><td>Comentar/descomentar línea</td></tr>
+</tbody>
+</table>
+
+<h3>3. La consola R y el flujo de trabajo</h3>
+
+<p>A diferencia de RStudio, en Positron puedes tener varias sesiones R simultáneas. Cada sesión es independiente: variables, paquetes cargados y working directory no se comparten. Esto importa cuando trabajas en dos proyectos a la vez.</p>
+
+<p>El selector de intérprete está en la parte superior derecha de la consola. Te permite cambiar entre R 4.x, otras versiones instaladas, e incluso Python (que el curso no usará).</p>
+
+<pre><code class="r"><span class="tok-comentario"># Verifica versión y rutas en una sesión nueva</span>
+R.version.string
+<span class="tok-funcion">.libPaths</span>()
+<span class="tok-funcion">getwd</span>()</code></pre>
+
+<div class="aviso"><strong>Working directory</strong>
+En proyectos serios <strong>nunca</strong> uses <code>setwd()</code>. Usa siempre <code>here::here()</code> (módulo 8) para construir rutas. Positron abre cada proyecto con su working directory en la raíz del proyecto automáticamente.
+</div>
+
+<h3>4. Trabajar con Quarto en Positron</h3>
+
+<p>Positron tiene soporte nativo para Quarto. Al abrir un <code>.qmd</code>, encontrarás dos elementos clave:</p>
+
+<ol>
+  <li>Un botón <strong>Render</strong> en la barra superior del editor. Equivale a ejecutar <code>quarto::quarto_render()</code> con el formato declarado en el YAML.</li>
+  <li>Botones <strong>Run Cell</strong> y <strong>Run Above</strong> sobre cada chunk de código. El primero ejecuta solo el chunk actual; el segundo ejecuta todos los chunks anteriores en orden.</li>
+</ol>
+
+<p>El preview se abre en el panel derecho automáticamente al renderizar HTML. Para output Word, el archivo se abre en tu aplicación predeterminada del sistema operativo.</p>
+
+<div class="aviso"><strong>Render vs Run Cell</strong>
+<code>Run Cell</code> ejecuta el código en tu sesión interactiva (modifica el Variables Pane). <code>Render</code> abre una sesión R limpia y separada. Si una variable aparece al correr chunks pero el render falla, es porque <strong>el render no la ve</strong>.
+</div>
+
+<h3>5. El debugger</h3>
+
+<p>El debugger de Positron es más visual que el de RStudio. Para usarlo, pon un breakpoint haciendo click en el margen izquierdo de una línea (aparece un punto rojo) y luego ejecuta la función que pasa por esa línea.</p>
+
+<p>También puedes usar <code>browser()</code> dentro del código, que es independiente del IDE:</p>
+
+<pre><code class="r">calcular_tasa <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(df) {
+  <span class="tok-funcion">browser</span>()  <span class="tok-comentario"># la ejecución se pausa aquí</span>
+  df <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">summarise</span>(tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>), .by <span class="tok-operador">=</span> rbd)
+}</code></pre>
+
+<p>Cuando R llega al <code>browser()</code>, la consola entra en modo interactivo dentro de la función. Puedes inspeccionar variables locales, ejecutar líneas, y avanzar con <code>n</code> (next), <code>c</code> (continue), <code>Q</code> (quit).</p>
+
+<h3>6. Git en Positron</h3>
+
+<p>El icono de ramificación en el panel izquierdo abre el <strong>Source Control</strong>. Ahí ves cambios sin commit, archivos modificados, y puedes hacer stage, commit y push sin tocar terminal. Los detalles del workflow Git para R están en el módulo 10.</p>
+
+<h2>Ejercicios resueltos</h2>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 1</h4>
+  <p>Crea un proyecto nuevo llamado <code>practica-positron</code> en tu carpeta de proyectos. Inicializa <code>renv</code>, abre la consola e instala el paquete <code>here</code>.</p>
+  <details><summary></summary>
+    <p>Desde la paleta de comandos (<code>⌘⇧P</code>): <code>File: New Folder from Template</code> y selecciona el tipo de proyecto R. Alternativamente, crea la carpeta manualmente y ábrela con <code>File: Open Folder</code>.</p>
+    <p>Una vez dentro, abre la consola y ejecuta:</p>
+    <pre><code class="r"><span class="tok-funcion">install.packages</span>(<span class="tok-cadena">"renv"</span>)
+renv<span class="tok-operador">::</span><span class="tok-funcion">init</span>()
+<span class="tok-funcion">install.packages</span>(<span class="tok-cadena">"here"</span>)
+<span class="tok-funcion">library</span>(here)
+<span class="tok-funcion">here</span>()</code></pre>
+    <p>El comando <code>here()</code> debe devolver la ruta absoluta de tu carpeta de proyecto. Si no, el proyecto no está bien configurado.</p>
+  </details></div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 2</h4>
+  <p>Crea un archivo <code>analisis.qmd</code> con un chunk que genere un scatter plot con datos de ejemplo <code>iris</code>. Renderízalo a HTML.</p>
+  <details><summary></summary>
+    <p>Contenido del archivo:</p>
+    <pre><code class="r"><span class="tok-operador">-</span><span class="tok-operador">-</span><span class="tok-operador">-</span>
+title: <span class="tok-cadena">"Práctica Quarto en Positron"</span>
+format: html
+<span class="tok-operador">-</span><span class="tok-operador">-</span><span class="tok-operador">-</span>
+
+<span class="tok-comentario">## Iris</span>
+
+<span class="tok-palabra">``</span><span class="tok-palabra">`{r}
+library(ggplot2)
+ggplot(iris, aes(Sepal.Length, Petal.Length, color = Species)) +
+  geom_point()
+`</span><span class="tok-palabra">``</span></code></pre>
+    <p>Haz click en <strong>Render</strong>. El HTML resultante debe abrirse en el panel derecho automáticamente.</p>
+  </details></div>
+
+<h2>Ejercicios propuestos</h2>
+
+<ol>
+  <li>Cambia el tema visual de Positron (Settings → Color Theme) y prueba al menos dos opciones oscuras. Decide cuál usarás durante el curso.</li>
+  <li>Configura tu nombre y email global para Git desde la terminal integrada: <code>git config --global user.name "..."</code> y <code>git config --global user.email "..."</code>.</li>
+  <li>Abre el archivo <code>~/.Rprofile</code> (créalo si no existe) y agrega <code>options(scipen = 999)</code> para evitar notación científica en consola. Reinicia R y verifica el efecto.</li>
+  <li>En la paleta de comandos, busca el comando <em>Workbench: Open Keyboard Shortcuts</em> y reasigna un atajo a tu gusto.</li>
+  <li>Crea un breakpoint en una función simple, ejecútala y experimenta con los comandos <code>n</code>, <code>c</code>, <code>Q</code> del debugger.</li>
+</ol>
+
+<h2>Cierre</h2>
+
+<p>Cuando puedas crear un proyecto con renv, abrir un .qmd y renderizarlo a Word sin abrir un solo menú con el mouse (solo paleta de comandos y atajos), estás listo para el módulo 2. La velocidad de tipeo importa menos que la de navegación: lo que pierdes en clicks es lo que se acumula.</p>
+
+<nav class="nav-modulo">
+  <span></span>
+  <a href="02-objetos-tipos.html" class="siguiente">
+    <span class="etiqueta">Siguiente</span>
+    Módulo 2 · R base: objetos y tipos
+  </a>
+</nav>
+
+</main>
+</body>
+</html>

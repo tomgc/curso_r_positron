@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Módulo 21 · Shiny fundamentos — Curso de R y Positron</title>
+<link rel="stylesheet" href="../assets/estilos.css">
+</head>
+<body>
+<main class="contenedor">
+
+<a href="../index.html" class="volver">Volver al índice</a>
+
+<div class="modulo-meta">
+  Módulo 21 <span class="tipo">Fundamental</span>
+</div>
+<h1>Shiny: fundamentos</h1>
+
+<div class="ficha">
+  <dl>
+    <dt>Objetivo</dt><dd>Construir aplicaciones web reactivas con UI, server y reactivity.</dd>
+    <dt>Duración</dt><dd>8 h</dd>
+    <dt>Prerrequisitos</dt><dd>Módulo 12.</dd>
+    <dt>Criterio de dominio</dt><dd>App básica con filtro reactivo y dos visualizaciones vinculadas.</dd>
+    <dt>Anclaje real</dt><dd>Prototipo de dashboard de asistencia.</dd>
+  </dl>
+</div>
+
+<h2>Introducción</h2>
+
+<p>Shiny transforma código R en aplicaciones web interactivas. Es la herramienta para entregables que no son documentos: dashboards donde el usuario filtra, explora y descubre. Para SLEP, lo más útil es construir visores: territorial, asistencia por escuela, comparativos SIMCE.</p>
+
+<p>Shiny tiene tres ideas centrales: <strong>UI</strong> (qué ve el usuario), <strong>server</strong> (qué computa R), y <strong>reactivity</strong> (cómo se conectan: cuando un input cambia, los outputs que dependen de él se recalculan automáticamente). Una vez internalizadas estas tres, el resto es ergonomía.</p>
+
+<h2>Contenido</h2>
+
+<h3>1. Estructura mínima</h3>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(shiny)
+
+ui <span class="tok-operador">&lt;-</span> <span class="tok-funcion">fluidPage</span>(
+  <span class="tok-funcion">titlePanel</span>(<span class="tok-cadena">"Mi primera app"</span>),
+  <span class="tok-funcion">sidebarLayout</span>(
+    <span class="tok-funcion">sidebarPanel</span>(
+      <span class="tok-funcion">selectInput</span>(<span class="tok-cadena">"comuna"</span>, <span class="tok-cadena">"Comuna:"</span>, choices <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"Viña"</span>, <span class="tok-cadena">"Concón"</span>))
+    ),
+    <span class="tok-funcion">mainPanel</span>(
+      <span class="tok-funcion">plotOutput</span>(<span class="tok-cadena">"grafico"</span>)
+    )
+  )
+)
+
+server <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(input, output, session) {
+  output$grafico <span class="tok-operador">&lt;-</span> <span class="tok-funcion">renderPlot</span>({
+    escuelas <span class="tok-pipe">|&gt;</span>
+      dplyr<span class="tok-operador">::</span><span class="tok-funcion">filter</span>(comuna <span class="tok-operador">==</span> input$comuna) <span class="tok-pipe">|&gt;</span>
+      ggplot2<span class="tok-operador">::</span><span class="tok-funcion">ggplot</span>(ggplot2<span class="tok-operador">::</span><span class="tok-funcion">aes</span>(matricula, tasa)) <span class="tok-operador">+</span>
+      ggplot2<span class="tok-operador">::</span><span class="tok-funcion">geom_point</span>()
+  })
+}
+
+<span class="tok-funcion">shinyApp</span>(ui, server)</code></pre>
+
+<p>Tres elementos: UI define inputs (selectInput) y outputs (plotOutput). Server enlaza inputs (input$comuna) con outputs (output$grafico) usando funciones render*. shinyApp ensambla.</p>
+
+<h3>2. Inputs comunes</h3>
+
+<table>
+<thead><tr><th>Función</th><th>Resultado</th></tr></thead>
+<tbody>
+<tr><td><code>selectInput()</code></td><td>Dropdown</td></tr>
+<tr><td><code>radioButtons()</code></td><td>Botones de radio</td></tr>
+<tr><td><code>checkboxInput()</code></td><td>Casilla única (TRUE/FALSE)</td></tr>
+<tr><td><code>checkboxGroupInput()</code></td><td>Múltiples casillas</td></tr>
+<tr><td><code>sliderInput()</code></td><td>Slider (numérico, fecha, rango)</td></tr>
+<tr><td><code>numericInput()</code></td><td>Caja numérica</td></tr>
+<tr><td><code>textInput()</code></td><td>Caja de texto</td></tr>
+<tr><td><code>dateInput()</code> / <code>dateRangeInput()</code></td><td>Fecha o rango</td></tr>
+<tr><td><code>fileInput()</code></td><td>Upload de archivo</td></tr>
+<tr><td><code>actionButton()</code></td><td>Botón explícito (control con observeEvent)</td></tr>
+</tbody>
+</table>
+
+<h3>3. Outputs y render</h3>
+
+<table>
+<thead><tr><th>Output</th><th>Render</th></tr></thead>
+<tbody>
+<tr><td><code>plotOutput()</code></td><td><code>renderPlot()</code></td></tr>
+<tr><td><code>tableOutput()</code> / <code>DT::DTOutput()</code></td><td><code>renderTable()</code> / <code>DT::renderDT()</code></td></tr>
+<tr><td><code>textOutput()</code></td><td><code>renderText()</code></td></tr>
+<tr><td><code>verbatimTextOutput()</code></td><td><code>renderPrint()</code></td></tr>
+<tr><td><code>uiOutput()</code></td><td><code>renderUI()</code></td></tr>
+<tr><td><code>downloadButton()</code></td><td><code>downloadHandler()</code></td></tr>
+</tbody>
+</table>
+
+<h3>4. Reactivity: el núcleo</h3>
+
+<p>Cuando un <code>input$x</code> aparece dentro de un <code>render*</code>, Shiny crea una dependencia: si el input cambia, el render se re-ejecuta. Es automático y mágico hasta que necesitas controlarlo.</p>
+
+<pre><code class="r">server <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(input, output, session) {
+  <span class="tok-comentario"># Computación reactiva: cacheada y reutilizable</span>
+  datos_filtrados <span class="tok-operador">&lt;-</span> <span class="tok-funcion">reactive</span>({
+    escuelas <span class="tok-pipe">|&gt;</span>
+      dplyr<span class="tok-operador">::</span><span class="tok-funcion">filter</span>(comuna <span class="tok-operador">==</span> input$comuna)
+  })
+
+  <span class="tok-comentario"># Dos outputs que dependen del mismo cómputo</span>
+  output$grafico <span class="tok-operador">&lt;-</span> <span class="tok-funcion">renderPlot</span>({
+    <span class="tok-funcion">ggplot</span>(<span class="tok-funcion">datos_filtrados</span>(), <span class="tok-funcion">aes</span>(matricula, tasa)) <span class="tok-operador">+</span> <span class="tok-funcion">geom_point</span>()
+  })
+
+  output$tabla <span class="tok-operador">&lt;-</span> <span class="tok-funcion">renderTable</span>({
+    <span class="tok-funcion">datos_filtrados</span>() <span class="tok-pipe">|&gt;</span> dplyr<span class="tok-operador">::</span><span class="tok-funcion">summarise</span>(n <span class="tok-operador">=</span> dplyr<span class="tok-operador">::</span><span class="tok-funcion">n</span>(), media <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(tasa))
+  })
+}</code></pre>
+
+<p>Nota los paréntesis: <code>datos_filtrados()</code> (no <code>datos_filtrados</code>). Es una función que devuelve el valor actual, no el valor directamente.</p>
+
+<h3>5. Controlar cuándo se ejecuta</h3>
+
+<pre><code class="r"><span class="tok-comentario"># observeEvent: solo cuando un input específico cambia</span>
+<span class="tok-funcion">observeEvent</span>(input$boton, {
+  <span class="tok-comentario"># se ejecuta cada vez que se presiona el botón</span>
+  <span class="tok-funcion">showNotification</span>(<span class="tok-cadena">"Botón presionado"</span>)
+})
+
+<span class="tok-comentario"># eventReactive: reactivo solo después de un trigger</span>
+resultado <span class="tok-operador">&lt;-</span> <span class="tok-funcion">eventReactive</span>(input$calcular, {
+  <span class="tok-funcion">modelo_lento</span>(input$dataset)
+})
+
+output$out <span class="tok-operador">&lt;-</span> <span class="tok-funcion">renderPlot</span>({ <span class="tok-funcion">plot</span>(<span class="tok-funcion">resultado</span>()) })
+
+<span class="tok-comentario"># isolate(): leer un input sin crear dependencia</span>
+output$texto <span class="tok-operador">&lt;-</span> <span class="tok-funcion">renderText</span>({
+  input$boton   <span class="tok-comentario"># dependencia</span>
+  <span class="tok-funcion">isolate</span>(<span class="tok-funcion">paste</span>(<span class="tok-cadena">"Comuna actual:"</span>, input$comuna))   <span class="tok-comentario"># sin dependencia</span>
+})</code></pre>
+
+<h3>6. Layouts comunes</h3>
+
+<pre><code class="r"><span class="tok-comentario"># Sidebar clásico</span>
+<span class="tok-funcion">fluidPage</span>(
+  <span class="tok-funcion">titlePanel</span>(<span class="tok-cadena">"..."</span>),
+  <span class="tok-funcion">sidebarLayout</span>(
+    <span class="tok-funcion">sidebarPanel</span>(...),
+    <span class="tok-funcion">mainPanel</span>(...)
+  )
+)
+
+<span class="tok-comentario"># Tabs</span>
+<span class="tok-funcion">fluidPage</span>(
+  <span class="tok-funcion">tabsetPanel</span>(
+    <span class="tok-funcion">tabPanel</span>(<span class="tok-cadena">"Resumen"</span>, ...),
+    <span class="tok-funcion">tabPanel</span>(<span class="tok-cadena">"Detalle"</span>, ...),
+    <span class="tok-funcion">tabPanel</span>(<span class="tok-cadena">"Mapa"</span>, ...)
+  )
+)
+
+<span class="tok-comentario"># Grid (con bslib o shinydashboard)</span>
+<span class="tok-funcion">library</span>(bslib)
+<span class="tok-funcion">page_sidebar</span>(
+  title <span class="tok-operador">=</span> <span class="tok-cadena">"Asistencia SLEP"</span>,
+  sidebar <span class="tok-operador">=</span> <span class="tok-funcion">sidebar</span>(...),
+  <span class="tok-funcion">layout_columns</span>(<span class="tok-funcion">card</span>(...), <span class="tok-funcion">card</span>(...))
+)</code></pre>
+
+<h3>7. UI dinámica</h3>
+
+<pre><code class="r"><span class="tok-comentario"># Generar UI dependiendo de un input</span>
+output$selector_escuela <span class="tok-operador">&lt;-</span> <span class="tok-funcion">renderUI</span>({
+  escuelas_comuna <span class="tok-operador">&lt;-</span> escuelas <span class="tok-pipe">|&gt;</span>
+    dplyr<span class="tok-operador">::</span><span class="tok-funcion">filter</span>(comuna <span class="tok-operador">==</span> input$comuna) <span class="tok-pipe">|&gt;</span>
+    dplyr<span class="tok-operador">::</span><span class="tok-funcion">pull</span>(nombre)
+
+  <span class="tok-funcion">selectInput</span>(<span class="tok-cadena">"escuela"</span>, <span class="tok-cadena">"Escuela:"</span>, choices <span class="tok-operador">=</span> escuelas_comuna)
+})
+
+<span class="tok-comentario"># En UI:</span>
+<span class="tok-funcion">uiOutput</span>(<span class="tok-cadena">"selector_escuela"</span>)</code></pre>
+
+<h3>8. Buenas prácticas iniciales</h3>
+
+<ul>
+  <li>Carga datos <strong>fuera</strong> del server (al inicio del script). Se hace una vez por app, no por sesión de usuario.</li>
+  <li>Funciones pesadas: envuélvelas en <code>reactive()</code> para que se cacheen.</li>
+  <li>No abuses de <code>renderUI</code>: cada llamada reconstruye HTML. Para mostrar/ocultar, prefiere <code>conditionalPanel()</code> o <code>shinyjs::toggle()</code>.</li>
+  <li>Una app por archivo <code>app.R</code> (con UI y server adentro) es el formato más simple.</li>
+  <li>Validación de inputs con <code>req()</code> y <code>validate()</code> para evitar errores feos.</li>
+</ul>
+
+<pre><code class="r">output$grafico <span class="tok-operador">&lt;-</span> <span class="tok-funcion">renderPlot</span>({
+  <span class="tok-funcion">req</span>(input$comuna)   <span class="tok-comentario"># si NULL/"", no ejecuta</span>
+  <span class="tok-funcion">validate</span>(
+    <span class="tok-funcion">need</span>(<span class="tok-funcion">nrow</span>(<span class="tok-funcion">datos_filtrados</span>()) <span class="tok-operador">&gt;</span> <span class="tok-numero">0</span>, <span class="tok-cadena">"Sin datos para esta selección"</span>)
+  )
+  <span class="tok-funcion">ggplot</span>(<span class="tok-funcion">datos_filtrados</span>(), ...) <span class="tok-operador">+</span> <span class="tok-funcion">geom_point</span>()
+})</code></pre>
+
+<h2>Ejercicios resueltos</h2>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 1</h4>
+  <p>Construye una app con un selectInput de comuna y dos outputs: un gráfico de tasa por escuela y una tabla resumen.</p>
+  <details><summary></summary>
+    <pre><code class="r"><span class="tok-funcion">library</span>(shiny); <span class="tok-funcion">library</span>(dplyr); <span class="tok-funcion">library</span>(ggplot2)
+
+ui <span class="tok-operador">&lt;-</span> <span class="tok-funcion">fluidPage</span>(
+  <span class="tok-funcion">titlePanel</span>(<span class="tok-cadena">"Asistencia por comuna"</span>),
+  <span class="tok-funcion">sidebarLayout</span>(
+    <span class="tok-funcion">sidebarPanel</span>(
+      <span class="tok-funcion">selectInput</span>(<span class="tok-cadena">"comuna"</span>, <span class="tok-cadena">"Comuna:"</span>,
+                  choices <span class="tok-operador">=</span> <span class="tok-funcion">unique</span>(escuelas$comuna))
+    ),
+    <span class="tok-funcion">mainPanel</span>(
+      <span class="tok-funcion">plotOutput</span>(<span class="tok-cadena">"grafico"</span>),
+      <span class="tok-funcion">tableOutput</span>(<span class="tok-cadena">"resumen"</span>)
+    )
+  )
+)
+
+server <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(input, output, session) {
+  datos_filt <span class="tok-operador">&lt;-</span> <span class="tok-funcion">reactive</span>({
+    escuelas <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">filter</span>(comuna <span class="tok-operador">==</span> input$comuna)
+  })
+
+  output$grafico <span class="tok-operador">&lt;-</span> <span class="tok-funcion">renderPlot</span>({
+    <span class="tok-funcion">ggplot</span>(<span class="tok-funcion">datos_filt</span>(), <span class="tok-funcion">aes</span>(matricula, tasa)) <span class="tok-operador">+</span>
+      <span class="tok-funcion">geom_point</span>(size <span class="tok-operador">=</span> <span class="tok-numero">3</span>) <span class="tok-operador">+</span>
+      <span class="tok-funcion">labs</span>(x <span class="tok-operador">=</span> <span class="tok-cadena">"Matrícula"</span>, y <span class="tok-operador">=</span> <span class="tok-cadena">"Tasa"</span>)
+  })
+
+  output$resumen <span class="tok-operador">&lt;-</span> <span class="tok-funcion">renderTable</span>({
+    <span class="tok-funcion">datos_filt</span>() <span class="tok-pipe">|&gt;</span>
+      <span class="tok-funcion">summarise</span>(
+        n_escuelas <span class="tok-operador">=</span> <span class="tok-funcion">n</span>(),
+        tasa_promedio <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(tasa, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+        matricula_total <span class="tok-operador">=</span> <span class="tok-funcion">sum</span>(matricula, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+      )
+  })
+}
+
+<span class="tok-funcion">shinyApp</span>(ui, server)</code></pre>
+  </details>
+</div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 2</h4>
+  <p>App con dos filtros (comuna y rango de matrícula) y exportación a CSV.</p>
+  <details><summary></summary>
+    <pre><code class="r">ui <span class="tok-operador">&lt;-</span> <span class="tok-funcion">fluidPage</span>(
+  <span class="tok-funcion">sidebarLayout</span>(
+    <span class="tok-funcion">sidebarPanel</span>(
+      <span class="tok-funcion">selectInput</span>(<span class="tok-cadena">"comuna"</span>, <span class="tok-cadena">"Comuna:"</span>, choices <span class="tok-operador">=</span> <span class="tok-funcion">unique</span>(escuelas$comuna)),
+      <span class="tok-funcion">sliderInput</span>(<span class="tok-cadena">"matricula"</span>, <span class="tok-cadena">"Rango matrícula:"</span>,
+                  min <span class="tok-operador">=</span> <span class="tok-numero">50</span>, max <span class="tok-operador">=</span> <span class="tok-numero">1500</span>, value <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">100</span>, <span class="tok-numero">500</span>)),
+      <span class="tok-funcion">downloadButton</span>(<span class="tok-cadena">"descargar"</span>, <span class="tok-cadena">"Descargar CSV"</span>)
+    ),
+    <span class="tok-funcion">mainPanel</span>(DT<span class="tok-operador">::</span><span class="tok-funcion">DTOutput</span>(<span class="tok-cadena">"tabla"</span>))
+  )
+)
+
+server <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(input, output, session) {
+  datos_filt <span class="tok-operador">&lt;-</span> <span class="tok-funcion">reactive</span>({
+    escuelas <span class="tok-pipe">|&gt;</span>
+      <span class="tok-funcion">filter</span>(comuna <span class="tok-operador">==</span> input$comuna,
+             matricula <span class="tok-operador">&gt;=</span> input$matricula[<span class="tok-numero">1</span>],
+             matricula <span class="tok-operador">&lt;=</span> input$matricula[<span class="tok-numero">2</span>])
+  })
+
+  output$tabla <span class="tok-operador">&lt;-</span> DT<span class="tok-operador">::</span><span class="tok-funcion">renderDT</span>({ <span class="tok-funcion">datos_filt</span>() })
+
+  output$descargar <span class="tok-operador">&lt;-</span> <span class="tok-funcion">downloadHandler</span>(
+    filename <span class="tok-operador">=</span> <span class="tok-palabra">function</span>() <span class="tok-funcion">paste0</span>(<span class="tok-cadena">"escuelas_"</span>, input$comuna, <span class="tok-cadena">".csv"</span>),
+    content  <span class="tok-operador">=</span> <span class="tok-palabra">function</span>(file) readr<span class="tok-operador">::</span><span class="tok-funcion">write_csv</span>(<span class="tok-funcion">datos_filt</span>(), file)
+  )
+}
+
+<span class="tok-funcion">shinyApp</span>(ui, server)</code></pre>
+  </details>
+</div>
+
+<h2>Ejercicios propuestos</h2>
+
+<ol>
+  <li>Construye la app del ejercicio 1 con tus datos reales y publícala localmente.</li>
+  <li>Agrega un selector dependiente: al elegir comuna, el segundo selector muestra solo las escuelas de esa comuna.</li>
+  <li>Agrega validación con <code>req()</code> y mensajes con <code>validate()</code> para manejar inputs vacíos.</li>
+  <li>Investiga <code>bslib</code> y reescribe el layout de tu app con cards en lugar de sidebar.</li>
+  <li>Implementa un botón de "actualizar" con <code>actionButton</code> + <code>eventReactive</code>: el cálculo no se ejecuta hasta presionarlo.</li>
+  <li>Agrega un upload de archivo: el usuario sube un CSV y la app lo procesa.</li>
+</ol>
+
+<h2>Cierre</h2>
+
+<p>Shiny convierte cualquier análisis en una herramienta usable por otros. Las tres ideas (UI, server, reactivity) son suficientes para construir apps útiles. El módulo final aplica todo esto a un caso completo: dashboard de asistencia con datos reales.</p>
+
+<nav class="nav-modulo">
+  <a href="20-muestras-complejas.html" class="anterior">
+    <span class="etiqueta">Anterior</span>
+    Módulo 20 · Muestras complejas
+  </a>
+  <a href="22-shiny-caso-aplicado.html" class="siguiente">
+    <span class="etiqueta">Siguiente</span>
+    Módulo 22 · Shiny caso aplicado
+  </a>
+</nav>
+
+</main>
+</body>
+</html>

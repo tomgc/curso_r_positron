@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Módulo 5 · El pipe nativo — Curso de R y Positron</title>
+<link rel="stylesheet" href="../assets/estilos.css">
+</head>
+<body>
+<main class="contenedor">
+
+<a href="../index.html" class="volver">Volver al índice</a>
+
+<div class="modulo-meta">
+  Módulo 5 <span class="tipo">Fundamental</span>
+</div>
+<h1>El pipe nativo |&gt;</h1>
+
+<div class="ficha">
+  <dl>
+    <dt>Objetivo</dt><dd>Componer transformaciones encadenadas legibles y depurables.</dd>
+    <dt>Duración</dt><dd>2 h</dd>
+    <dt>Prerrequisitos</dt><dd>Módulo 4.</dd>
+    <dt>Criterio de dominio</dt><dd>Convertir 5 expresiones anidadas a pipes y al revés, identificando cuándo cada forma es preferible.</dd>
+    <dt>Anclaje real</dt><dd>Lectura y diseño de pipelines en tus minutas técnicas.</dd>
+  </dl>
+</div>
+
+<h2>Introducción</h2>
+
+<p>El pipe <code>|&gt;</code> es la herramienta de legibilidad más importante de R moderno. Convierte composiciones funcionales anidadas (que se leen de adentro hacia afuera) en cadenas lineales (que se leen de arriba hacia abajo).</p>
+
+<p>Este módulo es corto porque la idea es simple. Pero confundir cuándo usar <code>|&gt;</code> nativo vs <code>%&gt;%</code> de magrittr, o cuándo el pipe no es el camino correcto, son errores frecuentes que vale la pena evitar desde el principio.</p>
+
+<h2>Contenido</h2>
+
+<h3>1. La transformación que hace el pipe</h3>
+
+<pre><code class="r"><span class="tok-comentario"># Sin pipe — anidamiento profundo, se lee al revés</span>
+<span class="tok-funcion">arrange</span>(
+  <span class="tok-funcion">summarise</span>(
+    <span class="tok-funcion">group_by</span>(
+      <span class="tok-funcion">filter</span>(asistencia, anio <span class="tok-operador">==</span> <span class="tok-numero">2024</span>),
+      rbd
+    ),
+    tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+  ),
+  <span class="tok-funcion">desc</span>(tasa)
+)
+
+<span class="tok-comentario"># Con pipe — secuencia, se lee como receta</span>
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(anio <span class="tok-operador">==</span> <span class="tok-numero">2024</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>), .by <span class="tok-operador">=</span> rbd) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">arrange</span>(<span class="tok-funcion">desc</span>(tasa))</code></pre>
+
+<div class="dato-clave"><strong>Cómo leerlo mentalmente</strong>
+Reemplaza cada <code>|&gt;</code> por la palabra "luego". "Toma asistencia, luego filtra por 2024, luego resume por rbd, luego ordena". Esto coincide con cómo describirías el flujo a un colega.
+</div>
+
+<h3>2. <code>|&gt;</code> nativo vs <code>%&gt;%</code> de magrittr</h3>
+
+<p>Verás los dos en código existente. Las diferencias prácticas:</p>
+
+<table>
+<thead><tr><th>Aspecto</th><th>|&gt; (nativo)</th><th>%&gt;% (magrittr)</th></tr></thead>
+<tbody>
+<tr><td>Requiere paquete</td><td>No (base R 4.1+)</td><td>Sí (magrittr o cargar tidyverse)</td></tr>
+<tr><td>Velocidad</td><td>Más rápido</td><td>Más lento (envoltorio)</td></tr>
+<tr><td>Placeholder</td><td><code>_</code> (solo con argumento nombrado)</td><td><code>.</code> (cualquier posición)</td></tr>
+<tr><td>Side effects (<code>%T&gt;%</code>, <code>%&lt;&gt;%</code>)</td><td>No</td><td>Sí</td></tr>
+<tr><td>Pipe a función sin paréntesis</td><td><code>x |&gt; mean</code> falla</td><td><code>x %&gt;% mean</code> funciona</td></tr>
+</tbody>
+</table>
+
+<p><strong>Recomendación:</strong> usa <code>|&gt;</code> siempre que puedas. Es base de R, está garantizado en cualquier instalación, no carga paquetes adicionales, y es más rápido. Solo recurre a <code>%&gt;%</code> en código antiguo que necesites mantener.</p>
+
+<h3>3. El placeholder <code>_</code></h3>
+
+<p>Por defecto, el pipe pasa su input como <strong>primer argumento</strong> de la función siguiente. Cuando necesitas pasarlo en otra posición, usas el placeholder <code>_</code> (con argumento nombrado).</p>
+
+<pre><code class="r"><span class="tok-comentario"># Sin placeholder: primer argumento</span>
+asistencia <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">head</span>(<span class="tok-numero">10</span>)
+
+<span class="tok-comentario"># Con placeholder: pasar a otra posición, OBLIGATORIAMENTE con nombre</span>
+modelo <span class="tok-operador">&lt;-</span> <span class="tok-funcion">lm</span>(tasa <span class="tok-operador">~</span> matricula, data <span class="tok-operador">=</span> asistencia)
+modelo <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">summary</span>()                            <span class="tok-comentario"># primer arg</span>
+asistencia <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">lm</span>(tasa <span class="tok-operador">~</span> matricula, data <span class="tok-operador">=</span> _)   <span class="tok-comentario"># placeholder con nombre</span>
+
+<span class="tok-comentario"># Esto NO funciona — placeholder sin argumento nombrado:</span>
+asistencia <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">lm</span>(tasa <span class="tok-operador">~</span> matricula, _)   <span class="tok-comentario"># Error</span></code></pre>
+
+<div class="aviso"><strong>Limitación del placeholder</strong>
+<code>_</code> solo se puede usar una vez por pipe step y solo con un argumento nombrado. Si necesitas más flexibilidad (varias veces, o sin nombre), envuelve en una lambda: <code>x |&gt; (\(d) f(d, d, otro))()</code>. En la práctica casi nunca pasa.
+</div>
+
+<h3>4. Anti-patrones</h3>
+
+<ol>
+  <li><strong>Pipes de un solo paso.</strong> <code>x |&gt; mean()</code> es peor que <code>mean(x)</code>. El pipe brilla con 3+ pasos.</li>
+  <li><strong>Pipes con asignaciones intermedias innecesarias.</strong> Si vas a usar un resultado intermedio una sola vez, no lo asignes: encadénalo.</li>
+  <li><strong>Pipes excesivamente largos sin nombres.</strong> Pipelines de 15 pasos sin variables intermedias son difíciles de debuggear. Rompe en bloques con nombre semántico cuando supere ~7 pasos.</li>
+  <li><strong>Pipear funciones que no devuelven útilmente.</strong> <code>x |&gt; print()</code> sigue funcionando porque <code>print</code> devuelve <code>invisible(x)</code>, pero <code>x |&gt; plot()</code> rompe la cadena si quieres seguir después.</li>
+</ol>
+
+<pre><code class="r"><span class="tok-comentario"># Mal: pipe de un paso</span>
+mean_asistencia <span class="tok-operador">&lt;-</span> asistencia$asistio <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">mean</span>(na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+
+<span class="tok-comentario"># Bien: directo</span>
+mean_asistencia <span class="tok-operador">&lt;-</span> <span class="tok-funcion">mean</span>(asistencia$asistio, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+
+<span class="tok-comentario"># Mal: pipe largo sin nombres semánticos</span>
+resultado <span class="tok-operador">&lt;-</span> asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(...) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(...) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">group_by</span>(...) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(...) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">left_join</span>(...) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">arrange</span>(...) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">pivot_wider</span>(...) <span class="tok-pipe">|&gt;</span>
+  ...
+
+<span class="tok-comentario"># Bien: rompe con nombres</span>
+asistencia_limpia <span class="tok-operador">&lt;-</span> asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(...) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(...)
+
+tasas_por_escuela <span class="tok-operador">&lt;-</span> asistencia_limpia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(...)</code></pre>
+
+<h3>5. Debugging dentro de un pipe</h3>
+
+<p>Cuando un pipe largo falla, necesitas ver el estado intermedio. Tres técnicas:</p>
+
+<pre><code class="r"><span class="tok-comentario"># 1. Comentar el resto del pipe y correr hasta el paso problemático</span>
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(anio <span class="tok-operador">==</span> <span class="tok-numero">2024</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">glimpse</span>()       <span class="tok-comentario"># inspecciona aquí</span>
+  <span class="tok-comentario"># summarise(...) |&gt;</span>
+  <span class="tok-comentario"># arrange(...)</span>
+
+<span class="tok-comentario"># 2. Usar una lambda como "espía" sin interrumpir el flujo</span>
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(anio <span class="tok-operador">==</span> <span class="tok-numero">2024</span>) <span class="tok-pipe">|&gt;</span>
+  (\(d) { <span class="tok-funcion">print</span>(<span class="tok-funcion">dim</span>(d)); d })() <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio))
+
+<span class="tok-comentario"># 3. Asignar a una variable intermedia para inspección</span>
+paso1 <span class="tok-operador">&lt;-</span> asistencia <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">filter</span>(anio <span class="tok-operador">==</span> <span class="tok-numero">2024</span>)
+paso2 <span class="tok-operador">&lt;-</span> paso1 <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">summarise</span>(tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio))</code></pre>
+
+<p>Positron también permite ejecutar selección parcial (<code>⌘↵</code>): selecciona desde el inicio del pipe hasta el paso que quieres inspeccionar, y solo se ejecuta esa porción.</p>
+
+<h2>Ejercicios resueltos</h2>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 1</h4>
+  <p>Convierte esta expresión anidada a pipe nativo.</p>
+  <pre><code class="r"><span class="tok-funcion">head</span>(<span class="tok-funcion">arrange</span>(<span class="tok-funcion">filter</span>(matricula, anio <span class="tok-operador">==</span> <span class="tok-numero">2024</span>), <span class="tok-funcion">desc</span>(total)), <span class="tok-numero">5</span>)</code></pre>
+  <details><summary></summary>
+    <pre><code class="r">matricula <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(anio <span class="tok-operador">==</span> <span class="tok-numero">2024</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">arrange</span>(<span class="tok-funcion">desc</span>(total)) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">head</span>(<span class="tok-numero">5</span>)</code></pre>
+    <p>Cuatro pasos: el dataset, filtrar, ordenar, recortar. La versión con pipe se lee en el orden de ejecución; la anidada se lee al revés.</p>
+  </details>
+</div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 2</h4>
+  <p>Convierte este pipe a versión sin pipe, y luego identifica si alguna parte se puede simplificar.</p>
+  <pre><code class="r">asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(estado <span class="tok-operador">%in%</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"P"</span>, <span class="tok-cadena">"A"</span>)) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(asistio <span class="tok-operador">=</span> <span class="tok-funcion">as.integer</span>(estado <span class="tok-operador">==</span> <span class="tok-cadena">"P"</span>))</code></pre>
+  <details><summary></summary>
+    <pre><code class="r"><span class="tok-comentario"># Versión sin pipe:</span>
+<span class="tok-funcion">mutate</span>(
+  <span class="tok-funcion">filter</span>(asistencia, estado <span class="tok-operador">%in%</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"P"</span>, <span class="tok-cadena">"A"</span>)),
+  asistio <span class="tok-operador">=</span> <span class="tok-funcion">as.integer</span>(estado <span class="tok-operador">==</span> <span class="tok-cadena">"P"</span>)
+)</code></pre>
+    <p>El pipe es claramente preferible aquí. La conversión sirve también como auditoría: al filtrar antes a "P" o "A", la condición <code>estado == "P"</code> en el mutate solo distingue entre esos dos valores. Es correcto y deliberado: queremos 1 para "P" y 0 para "A". No hay redundancia.</p>
+    <p>Si en cambio el filter dejara más valores ("P", "A", "F", "J"...) y mutate solo verificara "P", entonces "A", "F" y "J" serían tratados como ausencia indiferenciada. Útil saberlo cuando audites código de otros.</p>
+  </details>
+</div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 3</h4>
+  <p>Tienes esta función que recibe data como segundo argumento. Encadénalo con pipe.</p>
+  <pre><code class="r">modelo <span class="tok-operador">&lt;-</span> <span class="tok-funcion">lm</span>(asistio <span class="tok-operador">~</span> matricula <span class="tok-operador">+</span> comuna, data <span class="tok-operador">=</span> asistencia)</code></pre>
+  <details><summary></summary>
+    <pre><code class="r"><span class="tok-comentario"># Opción 1: placeholder con argumento nombrado</span>
+modelo <span class="tok-operador">&lt;-</span> asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">lm</span>(asistio <span class="tok-operador">~</span> matricula <span class="tok-operador">+</span> comuna, data <span class="tok-operador">=</span> _)
+
+<span class="tok-comentario"># Opción 2: lambda envolvente (más flexible)</span>
+modelo <span class="tok-operador">&lt;-</span> asistencia <span class="tok-pipe">|&gt;</span>
+  (\(d) <span class="tok-funcion">lm</span>(asistio <span class="tok-operador">~</span> matricula <span class="tok-operador">+</span> comuna, data <span class="tok-operador">=</span> d))()</code></pre>
+    <p>La opción 1 es preferible cuando la función expone <code>data</code> como argumento nombrado, que es el caso de <code>lm()</code>, <code>glm()</code>, <code>lmer()</code>, etc. La opción 2 es la salida cuando el placeholder no alcanza.</p>
+  </details>
+</div>
+
+<h2>Ejercicios propuestos</h2>
+
+<ol>
+  <li>Toma un script tuyo con pipes y conviértelo a expresiones anidadas. Toma uno con expresiones anidadas y conviértelo a pipes. Reflexiona cuál fue más fácil de leer en cada caso.</li>
+  <li>Investiga el operador <code>|&gt;</code> con una función que tiene <code>data</code> como segundo argumento. Practica el placeholder <code>_</code> hasta que sea automático.</li>
+  <li>Diseña un pipe de 5 pasos que: 1) tome <code>mtcars</code>, 2) filtre cilindrada &gt; 4, 3) cree una columna eficiencia (mpg/wt), 4) agrupe por cyl con <code>.by</code>, 5) calcule la mediana de eficiencia. Sin mirar referencias.</li>
+  <li>Toma un pipe de tu propio código que supere 7 pasos. Rompe en al menos dos bloques con nombres semánticos intermedios.</li>
+  <li>Investiga qué hace el operador <code>%T&gt;%</code> de magrittr. ¿Por qué no tiene equivalente directo en el pipe nativo? ¿Cómo se logra el mismo efecto?</li>
+</ol>
+
+<h2>Cierre</h2>
+
+<p>El pipe es estilo, no funcionalidad. Todo lo que puedes hacer con pipe lo puedes hacer sin él. Pero cuando aprendes a leer y escribir cadenas, la diferencia en velocidad de comprensión es enorme. Para los próximos módulos (dplyr, tidyr, ggplot2) el pipe será asumido como lengua común.</p>
+
+<nav class="nav-modulo">
+  <a href="04-funciones-vectorizacion.html" class="anterior">
+    <span class="etiqueta">Anterior</span>
+    Módulo 4 · Funciones, scope y vectorización
+  </a>
+  <a href="06-dplyr-core.html" class="siguiente">
+    <span class="etiqueta">Siguiente</span>
+    Módulo 6 · dplyr en profundidad
+  </a>
+</nav>
+
+</main>
+</body>
+</html>

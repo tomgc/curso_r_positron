@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Módulo 18 · Modelos mixtos — Curso de R y Positron</title>
+<link rel="stylesheet" href="../assets/estilos.css">
+</head>
+<body>
+<main class="contenedor">
+
+<a href="../index.html" class="volver">Volver al índice</a>
+
+<div class="modulo-meta">
+  Módulo 18 <span class="tipo">Fundamental</span>
+</div>
+<h1>Modelos mixtos para datos jerárquicos</h1>
+
+<div class="ficha">
+  <dl>
+    <dt>Objetivo</dt><dd>Modelar datos jerárquicos y longitudinales con efectos fijos y aleatorios.</dd>
+    <dt>Duración</dt><dd>8 h</dd>
+    <dt>Prerrequisitos</dt><dd>Módulo 16.</dd>
+    <dt>Criterio de dominio</dt><dd>Modelar asistencia con estudiantes anidados en escuelas, interpretar varianzas y reportar ICC.</dd>
+    <dt>Anclaje real</dt><dd>Cohorte longitudinal Ed. Inicial, sesión 13.</dd>
+  </dl>
+</div>
+
+<h2>Introducción</h2>
+
+<p>Tus datos educativos son jerárquicos por naturaleza: estudiantes dentro de cursos dentro de escuelas dentro de comunas. Un modelo lineal clásico que ignora esta estructura subestima los errores estándar y exagera la significancia. Los modelos mixtos (también llamados multinivel o jerárquicos) reconocen la jerarquía explícitamente.</p>
+
+<p>Este módulo cubre el paquete <code>lme4</code>, el estándar para modelos mixtos en R, anclado en tu cohorte longitudinal Ed. Inicial. El énfasis está en interpretar resultados, no en demostrar teoría: con qué proporción de la varianza queda explicada por la escuela, qué tan distintos son los efectos de cada predictor, cómo reportar todo en una minuta.</p>
+
+<h2>Contenido</h2>
+
+<h3>1. ¿Cuándo necesitas un modelo mixto?</h3>
+
+<p>Tres pistas que indican que un <code>lm()</code> simple no basta:</p>
+
+<ul>
+  <li><strong>Observaciones agrupadas:</strong> estudiantes anidados en escuelas, mediciones repetidas del mismo estudiante en distintos años, escuelas dentro de comunas.</li>
+  <li><strong>Interés en variabilidad entre grupos:</strong> "¿cuánta de la variación en asistencia se explica por diferencias entre escuelas?".</li>
+  <li><strong>Predicciones para grupos nuevos:</strong> quieres predecir tasa para una escuela específica, no para "el promedio".</li>
+</ul>
+
+<h3>2. Sintaxis básica de lmer</h3>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(lme4)
+<span class="tok-funcion">library</span>(lmerTest)   <span class="tok-comentario"># agrega p-values a lmer</span>
+
+<span class="tok-comentario"># Modelo nulo: solo efecto aleatorio de escuela</span>
+m0 <span class="tok-operador">&lt;-</span> <span class="tok-funcion">lmer</span>(asistencia <span class="tok-operador">~</span> <span class="tok-numero">1</span> <span class="tok-operador">+</span> (<span class="tok-numero">1</span> <span class="tok-operador">|</span> rbd), data <span class="tok-operador">=</span> datos)
+
+<span class="tok-comentario"># Modelo con un predictor de nivel 1 (estudiante)</span>
+m1 <span class="tok-operador">&lt;-</span> <span class="tok-funcion">lmer</span>(asistencia <span class="tok-operador">~</span> ive_estudiante <span class="tok-operador">+</span> (<span class="tok-numero">1</span> <span class="tok-operador">|</span> rbd), data <span class="tok-operador">=</span> datos)
+
+<span class="tok-comentario"># Modelo con predictor de nivel 2 (escuela)</span>
+m2 <span class="tok-operador">&lt;-</span> <span class="tok-funcion">lmer</span>(asistencia <span class="tok-operador">~</span> ive_estudiante <span class="tok-operador">+</span> tipo_escuela <span class="tok-operador">+</span> (<span class="tok-numero">1</span> <span class="tok-operador">|</span> rbd),
+           data <span class="tok-operador">=</span> datos)
+
+<span class="tok-comentario"># Pendientes aleatorias (cada escuela tiene su propio efecto de ive)</span>
+m3 <span class="tok-operador">&lt;-</span> <span class="tok-funcion">lmer</span>(asistencia <span class="tok-operador">~</span> ive_estudiante <span class="tok-operador">+</span> (<span class="tok-numero">1</span> <span class="tok-operador">+</span> ive_estudiante <span class="tok-operador">|</span> rbd),
+           data <span class="tok-operador">=</span> datos)</code></pre>
+
+<p>La sintaxis <code>(1 | rbd)</code> significa "intercepto aleatorio por rbd": cada escuela tiene su propia "altura" base. <code>(1 + x | rbd)</code> agrega pendiente aleatoria: cada escuela tiene también su propia inclinación para x.</p>
+
+<h3>3. ICC: intraclass correlation</h3>
+
+<p>El ICC mide qué proporción de la varianza total se debe a diferencias entre grupos (vs dentro de grupos). En tu caso: ¿qué tanto de la variación en asistencia es "porque ese estudiante está en esa escuela" versus "diferencias entre estudiantes dentro de una escuela"?</p>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(performance)
+
+m0 <span class="tok-operador">&lt;-</span> <span class="tok-funcion">lmer</span>(asistencia <span class="tok-operador">~</span> <span class="tok-numero">1</span> <span class="tok-operador">+</span> (<span class="tok-numero">1</span> <span class="tok-operador">|</span> rbd), data <span class="tok-operador">=</span> datos)
+<span class="tok-funcion">icc</span>(m0)
+<span class="tok-comentario"># ICC adjusted: 0.234</span>
+<span class="tok-comentario"># 23% de la varianza está entre escuelas, 77% dentro</span></code></pre>
+
+<p>Reglas prácticas:</p>
+
+<ul>
+  <li>ICC &lt; 0.05: la estructura jerárquica no aporta, modelo simple basta.</li>
+  <li>ICC entre 0.05 y 0.25: estructura relevante, justifica el modelo mixto.</li>
+  <li>ICC &gt; 0.25: alta dependencia intra-escuela, modelo mixto obligatorio.</li>
+</ul>
+
+<h3>4. Datos longitudinales (mediciones repetidas)</h3>
+
+<pre><code class="r"><span class="tok-comentario"># Estudiante medido cada año (panel)</span>
+<span class="tok-comentario"># datos_long: id_estudiante, anio, asistencia, ...</span>
+
+<span class="tok-comentario"># Intercepto aleatorio por estudiante: cada uno tiene su base</span>
+m1 <span class="tok-operador">&lt;-</span> <span class="tok-funcion">lmer</span>(asistencia <span class="tok-operador">~</span> anio <span class="tok-operador">+</span> (<span class="tok-numero">1</span> <span class="tok-operador">|</span> id_estudiante), data <span class="tok-operador">=</span> datos_long)
+
+<span class="tok-comentario"># Pendiente aleatoria de anio: cada estudiante tiene su propia trayectoria</span>
+m2 <span class="tok-operador">&lt;-</span> <span class="tok-funcion">lmer</span>(asistencia <span class="tok-operador">~</span> anio <span class="tok-operador">+</span> (<span class="tok-numero">1</span> <span class="tok-operador">+</span> anio <span class="tok-operador">|</span> id_estudiante),
+           data <span class="tok-operador">=</span> datos_long)
+
+<span class="tok-comentario"># Tres niveles: estudiantes anidados en escuelas</span>
+m3 <span class="tok-operador">&lt;-</span> <span class="tok-funcion">lmer</span>(asistencia <span class="tok-operador">~</span> anio <span class="tok-operador">+</span> (<span class="tok-numero">1</span> <span class="tok-operador">|</span> rbd <span class="tok-operador">/</span> id_estudiante),
+           data <span class="tok-operador">=</span> datos_long)
+<span class="tok-comentario"># La barra / indica anidamiento</span></code></pre>
+
+<h3>5. Interpretar la salida</h3>
+
+<pre><code class="r"><span class="tok-funcion">summary</span>(m2)
+
+<span class="tok-comentario"># Random effects:</span>
+<span class="tok-comentario">#  Groups        Name           Variance Std.Dev.</span>
+<span class="tok-comentario">#  id_estudiante (Intercept)    0.012    0.110</span>
+<span class="tok-comentario">#                anio           0.0008   0.029</span>
+<span class="tok-comentario">#  Residual                     0.005    0.071</span>
+<span class="tok-comentario">#</span>
+<span class="tok-comentario"># Fixed effects:</span>
+<span class="tok-comentario">#              Estimate Std.Error t value Pr(&gt;|t|)</span>
+<span class="tok-comentario"># (Intercept)  0.852    0.008    103.5    &lt; 2e-16</span>
+<span class="tok-comentario"># anio         0.011    0.003      4.2    &lt; 0.001</span></code></pre>
+
+<p>Lo que dice este output: en promedio la asistencia aumenta 1.1 puntos porcentuales por año (efecto fijo). La varianza del intercepto por estudiante es 0.012, lo que indica que los estudiantes parten en niveles distintos. La varianza de la pendiente (0.0008) indica que las trayectorias varían entre estudiantes, aunque modestamente.</p>
+
+<h3>6. Comparación de modelos</h3>
+
+<pre><code class="r"><span class="tok-comentario"># ¿Mejora agregar la pendiente aleatoria?</span>
+<span class="tok-funcion">anova</span>(m1, m2)
+<span class="tok-comentario"># Test de razón de verosimilitud: si p &lt; 0.05, m2 mejora significativamente</span>
+
+<span class="tok-comentario"># AIC y BIC para comparar</span>
+<span class="tok-funcion">AIC</span>(m0, m1, m2, m3)
+<span class="tok-funcion">BIC</span>(m0, m1, m2, m3)
+
+<span class="tok-comentario"># performance::compare_performance</span>
+<span class="tok-funcion">library</span>(performance)
+<span class="tok-funcion">compare_performance</span>(m0, m1, m2)</code></pre>
+
+<h3>7. Reportar con broom.mixed</h3>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(broom.mixed)
+
+<span class="tok-comentario"># Efectos fijos</span>
+<span class="tok-funcion">tidy</span>(m2, effects <span class="tok-operador">=</span> <span class="tok-cadena">"fixed"</span>)
+
+<span class="tok-comentario"># Efectos aleatorios</span>
+<span class="tok-funcion">tidy</span>(m2, effects <span class="tok-operador">=</span> <span class="tok-cadena">"ran_pars"</span>)
+
+<span class="tok-comentario"># Predicciones por grupo</span>
+<span class="tok-funcion">ranef</span>(m2)$id_estudiante <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">head</span>()
+
+<span class="tok-comentario"># Construir tabla flextable</span>
+<span class="tok-funcion">tidy</span>(m2, effects <span class="tok-operador">=</span> <span class="tok-cadena">"fixed"</span>, conf.int <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>) <span class="tok-pipe">|&gt;</span>
+  dplyr<span class="tok-operador">::</span><span class="tok-funcion">select</span>(term, estimate, conf.low, conf.high, p.value) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">flextable</span>() <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">colformat_double</span>(digits <span class="tok-operador">=</span> <span class="tok-numero">3</span>)</code></pre>
+
+<h3>8. Diagnósticos</h3>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(performance)
+
+<span class="tok-funcion">check_model</span>(m2)
+<span class="tok-comentario"># Genera múltiples diagnósticos visuales:</span>
+<span class="tok-comentario"># - linealidad</span>
+<span class="tok-comentario"># - normalidad de residuos</span>
+<span class="tok-comentario"># - homocedasticidad</span>
+<span class="tok-comentario"># - normalidad de efectos aleatorios</span>
+
+<span class="tok-comentario"># Puntos influyentes</span>
+<span class="tok-funcion">library</span>(influence.ME)
+infl <span class="tok-operador">&lt;-</span> <span class="tok-funcion">influence</span>(m2, <span class="tok-cadena">"id_estudiante"</span>)
+<span class="tok-funcion">plot</span>(infl, which <span class="tok-operador">=</span> <span class="tok-cadena">"cook"</span>)</code></pre>
+
+<h2>Ejercicios resueltos</h2>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 1</h4>
+  <p>Construye el modelo nulo de asistencia con escuelas como grupo. Calcula e interpreta el ICC.</p>
+  <details><summary></summary>
+    <pre><code class="r"><span class="tok-funcion">library</span>(lme4); <span class="tok-funcion">library</span>(lmerTest); <span class="tok-funcion">library</span>(performance)
+
+m0 <span class="tok-operador">&lt;-</span> <span class="tok-funcion">lmer</span>(asistencia <span class="tok-operador">~</span> <span class="tok-numero">1</span> <span class="tok-operador">+</span> (<span class="tok-numero">1</span> <span class="tok-operador">|</span> rbd), data <span class="tok-operador">=</span> panel)
+<span class="tok-funcion">summary</span>(m0)
+<span class="tok-funcion">icc</span>(m0)
+
+<span class="tok-comentario"># Si ICC = 0.18, interpretas:</span>
+<span class="tok-comentario"># "18% de la varianza en asistencia se explica por diferencias entre</span>
+<span class="tok-comentario">#  escuelas; el 82% restante son diferencias entre estudiantes dentro</span>
+<span class="tok-comentario">#  de una misma escuela. La estructura jerárquica es relevante."</span></code></pre>
+  </details>
+</div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 2</h4>
+  <p>Modela una trayectoria longitudinal: asistencia de estudiantes a través de 4 años, con pendiente aleatoria.</p>
+  <details><summary></summary>
+    <pre><code class="r">m <span class="tok-operador">&lt;-</span> <span class="tok-funcion">lmer</span>(
+  asistencia <span class="tok-operador">~</span> anio <span class="tok-operador">+</span> (<span class="tok-numero">1</span> <span class="tok-operador">+</span> anio <span class="tok-operador">|</span> id_estudiante),
+  data <span class="tok-operador">=</span> panel_longitudinal
+)
+
+<span class="tok-funcion">summary</span>(m)
+
+<span class="tok-comentario"># Extraer trayectorias individuales</span>
+<span class="tok-funcion">library</span>(broom.mixed)
+predicciones <span class="tok-operador">&lt;-</span> <span class="tok-funcion">augment</span>(m, data <span class="tok-operador">=</span> panel_longitudinal)
+
+<span class="tok-comentario"># Graficar</span>
+<span class="tok-funcion">library</span>(ggplot2)
+<span class="tok-funcion">ggplot</span>(predicciones, <span class="tok-funcion">aes</span>(anio, .fitted, group <span class="tok-operador">=</span> id_estudiante)) <span class="tok-operador">+</span>
+  <span class="tok-funcion">geom_line</span>(alpha <span class="tok-operador">=</span> <span class="tok-numero">0.3</span>) <span class="tok-operador">+</span>
+  <span class="tok-funcion">geom_line</span>(<span class="tok-funcion">aes</span>(y <span class="tok-operador">=</span> <span class="tok-funcion">predict</span>(m, re.form <span class="tok-operador">=</span> <span class="tok-palabra">NA</span>)),
+            color <span class="tok-operador">=</span> <span class="tok-cadena">"red"</span>, linewidth <span class="tok-operador">=</span> <span class="tok-numero">1.5</span>) <span class="tok-operador">+</span>
+  <span class="tok-funcion">labs</span>(title <span class="tok-operador">=</span> <span class="tok-cadena">"Trayectorias individuales vs efecto promedio"</span>)</code></pre>
+  </details>
+</div>
+
+<h2>Ejercicios propuestos</h2>
+
+<ol>
+  <li>Aplica el modelo nulo a tu cohorte real (Ed. Inicial). Reporta ICC y decide si el modelo mixto se justifica.</li>
+  <li>Agrega un predictor de nivel estudiante (IVE individual, género). Compara con AIC contra el modelo nulo.</li>
+  <li>Construye un modelo con tres niveles: mediciones anidadas en estudiantes anidados en escuelas.</li>
+  <li>Investiga la diferencia entre modelos REML y ML. ¿Cuándo usar cada uno?</li>
+  <li>Genera una tabla flextable con los efectos fijos de un modelo, usando broom.mixed.</li>
+  <li>Usa <code>performance::check_model()</code> sobre uno de tus modelos. Documenta qué supuestos se cumplen y cuáles no.</li>
+</ol>
+
+<h2>Cierre</h2>
+
+<p>Los modelos mixtos son técnicamente sofisticados pero conceptualmente simples: reconocen que las observaciones agrupadas no son independientes, y modelan esa dependencia explícitamente. Para tu cohorte longitudinal, son la herramienta correcta. El siguiente módulo extiende esto a análisis de cohortes y series temporales.</p>
+
+<nav class="nav-modulo">
+  <a href="17-datos-masivos.html" class="anterior">
+    <span class="etiqueta">Anterior</span>
+    Módulo 17 · Datos masivos
+  </a>
+  <a href="19-cohortes-series.html" class="siguiente">
+    <span class="etiqueta">Siguiente</span>
+    Módulo 19 · Cohortes y series temporales
+  </a>
+</nav>
+
+</main>
+</body>
+</html>

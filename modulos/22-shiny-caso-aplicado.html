@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Módulo 22 · Shiny caso aplicado — Curso de R y Positron</title>
+<link rel="stylesheet" href="../assets/estilos.css">
+</head>
+<body>
+<main class="contenedor">
+
+<a href="../index.html" class="volver">Volver al índice</a>
+
+<div class="modulo-meta">
+  Módulo 22 <span class="tipo">Fundamental</span>
+</div>
+<h1>Shiny: caso aplicado educativo</h1>
+
+<div class="ficha">
+  <dl>
+    <dt>Objetivo</dt><dd>Construir una app productiva con datos educativos reales, módulos Shiny y exportación.</dd>
+    <dt>Duración</dt><dd>6 h</dd>
+    <dt>Prerrequisitos</dt><dd>Módulo 21.</dd>
+    <dt>Criterio de dominio</dt><dd>Dashboard con filtros por escuela/año y exportación a Excel, deployable en shinyapps.io.</dd>
+    <dt>Anclaje real</dt><dd>Visor territorial migrado a Shiny.</dd>
+  </dl>
+</div>
+
+<h2>Introducción</h2>
+
+<p>Este módulo cierra el curso. Aplica todo lo aprendido en un caso completo: un dashboard de asistencia SLEP con filtros, visualizaciones vinculadas, tabla descargable y deployment. La estructura es la que usarías para llevar tu Visor Territorial actual (Power BI) a una versión Shiny.</p>
+
+<p>Más que enseñar funciones nuevas, este módulo enseña <strong>arquitectura</strong>: cómo organizar una app que crezca de 100 a 1000 líneas sin volverse inmanejable. La respuesta es modular: las apps grandes se descomponen en módulos Shiny, cada uno con su propia UI y server.</p>
+
+<h2>Contenido</h2>
+
+<h3>1. Estructura del proyecto</h3>
+
+<pre><code class="r">visor<span class="tok-operador">-</span>asistencia<span class="tok-operador">/</span>
+├── app.R                      <span class="tok-comentario"># entrada principal</span>
+├── R<span class="tok-operador">/</span>
+│   ├── mod_filtros.R          <span class="tok-comentario"># módulo de filtros</span>
+│   ├── mod_grafico.R          <span class="tok-comentario"># módulo de gráficos</span>
+│   ├── mod_tabla.R            <span class="tok-comentario"># módulo de tabla descargable</span>
+│   ├── utils_datos.R          <span class="tok-comentario"># funciones de carga</span>
+│   └── utils_graficos.R       <span class="tok-comentario"># generadores de plots</span>
+├── data<span class="tok-operador">/</span>
+│   └── asistencia.parquet     <span class="tok-comentario"># datos consolidados</span>
+├── www<span class="tok-operador">/</span>
+│   └── estilos.css            <span class="tok-comentario"># CSS custom</span>
+├── renv.lock
+└── README.md</code></pre>
+
+<h3>2. app.R principal</h3>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(shiny); <span class="tok-funcion">library</span>(bslib)
+
+<span class="tok-comentario"># Cargar módulos y utilidades</span>
+purrr<span class="tok-operador">::</span><span class="tok-funcion">walk</span>(
+  <span class="tok-funcion">list.files</span>(<span class="tok-cadena">"R"</span>, pattern <span class="tok-operador">=</span> <span class="tok-cadena">"\\.R$"</span>, full.names <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+  source
+)
+
+<span class="tok-comentario"># Cargar datos (una vez por sesión de servidor)</span>
+datos <span class="tok-operador">&lt;-</span> <span class="tok-funcion">cargar_datos_asistencia</span>()
+
+ui <span class="tok-operador">&lt;-</span> <span class="tok-funcion">page_sidebar</span>(
+  title <span class="tok-operador">=</span> <span class="tok-cadena">"Visor de asistencia · SLEP Costa Central"</span>,
+  theme <span class="tok-operador">=</span> <span class="tok-funcion">bs_theme</span>(version <span class="tok-operador">=</span> <span class="tok-numero">5</span>, bootswatch <span class="tok-operador">=</span> <span class="tok-cadena">"flatly"</span>),
+  sidebar <span class="tok-operador">=</span> <span class="tok-funcion">sidebar</span>(
+    width <span class="tok-operador">=</span> <span class="tok-numero">300</span>,
+    <span class="tok-funcion">mod_filtros_ui</span>(<span class="tok-cadena">"filtros"</span>, datos)
+  ),
+  <span class="tok-funcion">layout_columns</span>(
+    col_widths <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">8</span>, <span class="tok-numero">4</span>),
+    <span class="tok-funcion">card</span>(<span class="tok-funcion">card_header</span>(<span class="tok-cadena">"Tasa mensual"</span>),
+         <span class="tok-funcion">mod_grafico_ui</span>(<span class="tok-cadena">"grafico_mensual"</span>)),
+    <span class="tok-funcion">card</span>(<span class="tok-funcion">card_header</span>(<span class="tok-cadena">"Resumen"</span>),
+         <span class="tok-funcion">mod_grafico_ui</span>(<span class="tok-cadena">"grafico_distribucion"</span>))
+  ),
+  <span class="tok-funcion">card</span>(
+    <span class="tok-funcion">card_header</span>(<span class="tok-cadena">"Detalle por escuela"</span>),
+    <span class="tok-funcion">mod_tabla_ui</span>(<span class="tok-cadena">"tabla_escuelas"</span>)
+  )
+)
+
+server <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(input, output, session) {
+  filtros <span class="tok-operador">&lt;-</span> <span class="tok-funcion">mod_filtros_server</span>(<span class="tok-cadena">"filtros"</span>, datos)
+
+  datos_filtrados <span class="tok-operador">&lt;-</span> <span class="tok-funcion">reactive</span>({
+    <span class="tok-funcion">aplicar_filtros</span>(datos, <span class="tok-funcion">filtros</span>())
+  })
+
+  <span class="tok-funcion">mod_grafico_server</span>(<span class="tok-cadena">"grafico_mensual"</span>, datos_filtrados, tipo <span class="tok-operador">=</span> <span class="tok-cadena">"mensual"</span>)
+  <span class="tok-funcion">mod_grafico_server</span>(<span class="tok-cadena">"grafico_distribucion"</span>, datos_filtrados, tipo <span class="tok-operador">=</span> <span class="tok-cadena">"dist"</span>)
+  <span class="tok-funcion">mod_tabla_server</span>(<span class="tok-cadena">"tabla_escuelas"</span>, datos_filtrados)
+}
+
+<span class="tok-funcion">shinyApp</span>(ui, server)</code></pre>
+
+<h3>3. Módulos Shiny</h3>
+
+<p>Un módulo Shiny es un par UI/server con su propio namespace. Permite reutilizar y aislar componentes.</p>
+
+<pre><code class="r"><span class="tok-comentario"># R/mod_filtros.R</span>
+
+mod_filtros_ui <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(id, datos) {
+  ns <span class="tok-operador">&lt;-</span> <span class="tok-funcion">NS</span>(id)   <span class="tok-comentario"># namespace del módulo</span>
+  <span class="tok-funcion">tagList</span>(
+    <span class="tok-funcion">selectInput</span>(<span class="tok-funcion">ns</span>(<span class="tok-cadena">"comuna"</span>), <span class="tok-cadena">"Comuna:"</span>,
+                choices <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"Todas"</span>, <span class="tok-funcion">unique</span>(datos$comuna))),
+    <span class="tok-funcion">selectInput</span>(<span class="tok-funcion">ns</span>(<span class="tok-cadena">"anio"</span>), <span class="tok-cadena">"Año:"</span>,
+                choices <span class="tok-operador">=</span> <span class="tok-funcion">sort</span>(<span class="tok-funcion">unique</span>(datos$anio), decreasing <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)),
+    <span class="tok-funcion">sliderInput</span>(<span class="tok-funcion">ns</span>(<span class="tok-cadena">"rango_mes"</span>), <span class="tok-cadena">"Rango mes:"</span>,
+                min <span class="tok-operador">=</span> <span class="tok-numero">3</span>, max <span class="tok-operador">=</span> <span class="tok-numero">12</span>, value <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">3</span>, <span class="tok-numero">12</span>), step <span class="tok-operador">=</span> <span class="tok-numero">1</span>)
+  )
+}
+
+mod_filtros_server <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(id, datos) {
+  <span class="tok-funcion">moduleServer</span>(id, <span class="tok-palabra">function</span>(input, output, session) {
+    <span class="tok-funcion">reactive</span>({
+      <span class="tok-funcion">list</span>(
+        comuna <span class="tok-operador">=</span> input$comuna,
+        anio <span class="tok-operador">=</span> input$anio,
+        rango_mes <span class="tok-operador">=</span> input$rango_mes
+      )
+    })
+  })
+}</code></pre>
+
+<p>Para usarlo en la app:</p>
+
+<pre><code class="r"><span class="tok-funcion">mod_filtros_ui</span>(<span class="tok-cadena">"filtros"</span>, datos)                  <span class="tok-comentario"># en UI</span>
+filtros <span class="tok-operador">&lt;-</span> <span class="tok-funcion">mod_filtros_server</span>(<span class="tok-cadena">"filtros"</span>, datos)   <span class="tok-comentario"># en server</span>
+<span class="tok-comentario"># filtros() devuelve la lista de valores actuales</span></code></pre>
+
+<h3>4. Módulo de gráficos</h3>
+
+<pre><code class="r"><span class="tok-comentario"># R/mod_grafico.R</span>
+
+mod_grafico_ui <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(id) {
+  ns <span class="tok-operador">&lt;-</span> <span class="tok-funcion">NS</span>(id)
+  <span class="tok-funcion">plotOutput</span>(<span class="tok-funcion">ns</span>(<span class="tok-cadena">"grafico"</span>), height <span class="tok-operador">=</span> <span class="tok-cadena">"400px"</span>)
+}
+
+mod_grafico_server <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(id, datos_filtrados, tipo) {
+  <span class="tok-funcion">moduleServer</span>(id, <span class="tok-palabra">function</span>(input, output, session) {
+    output$grafico <span class="tok-operador">&lt;-</span> <span class="tok-funcion">renderPlot</span>({
+      df <span class="tok-operador">&lt;-</span> <span class="tok-funcion">datos_filtrados</span>()
+      <span class="tok-funcion">validate</span>(<span class="tok-funcion">need</span>(<span class="tok-funcion">nrow</span>(df) <span class="tok-operador">&gt;</span> <span class="tok-numero">0</span>, <span class="tok-cadena">"Sin datos para los filtros actuales"</span>))
+
+      <span class="tok-palabra">if</span> (tipo <span class="tok-operador">==</span> <span class="tok-cadena">"mensual"</span>) {
+        <span class="tok-funcion">graficar_serie_mensual</span>(df)
+      } <span class="tok-palabra">else</span> <span class="tok-palabra">if</span> (tipo <span class="tok-operador">==</span> <span class="tok-cadena">"dist"</span>) {
+        <span class="tok-funcion">graficar_distribucion</span>(df)
+      }
+    })
+  })
+}</code></pre>
+
+<h3>5. Módulo de tabla con descarga</h3>
+
+<pre><code class="r"><span class="tok-comentario"># R/mod_tabla.R</span>
+
+mod_tabla_ui <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(id) {
+  ns <span class="tok-operador">&lt;-</span> <span class="tok-funcion">NS</span>(id)
+  <span class="tok-funcion">tagList</span>(
+    <span class="tok-funcion">downloadButton</span>(<span class="tok-funcion">ns</span>(<span class="tok-cadena">"descargar"</span>), <span class="tok-cadena">"Descargar Excel"</span>),
+    DT<span class="tok-operador">::</span><span class="tok-funcion">DTOutput</span>(<span class="tok-funcion">ns</span>(<span class="tok-cadena">"tabla"</span>))
+  )
+}
+
+mod_tabla_server <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(id, datos_filtrados) {
+  <span class="tok-funcion">moduleServer</span>(id, <span class="tok-palabra">function</span>(input, output, session) {
+    output$tabla <span class="tok-operador">&lt;-</span> DT<span class="tok-operador">::</span><span class="tok-funcion">renderDT</span>({
+      <span class="tok-funcion">datos_filtrados</span>() <span class="tok-pipe">|&gt;</span>
+        dplyr<span class="tok-operador">::</span><span class="tok-funcion">summarise</span>(
+          tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+          n <span class="tok-operador">=</span> dplyr<span class="tok-operador">::</span><span class="tok-funcion">n</span>(),
+          .by <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(rbd, nombre, comuna)
+        ) <span class="tok-pipe">|&gt;</span>
+        DT<span class="tok-operador">::</span><span class="tok-funcion">datatable</span>(
+          filter <span class="tok-operador">=</span> <span class="tok-cadena">"top"</span>,
+          options <span class="tok-operador">=</span> <span class="tok-funcion">list</span>(pageLength <span class="tok-operador">=</span> <span class="tok-numero">25</span>, scrollX <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+        ) <span class="tok-pipe">|&gt;</span>
+        DT<span class="tok-operador">::</span><span class="tok-funcion">formatPercentage</span>(<span class="tok-cadena">"tasa"</span>, digits <span class="tok-operador">=</span> <span class="tok-numero">1</span>)
+    })
+
+    output$descargar <span class="tok-operador">&lt;-</span> <span class="tok-funcion">downloadHandler</span>(
+      filename <span class="tok-operador">=</span> <span class="tok-palabra">function</span>() {
+        <span class="tok-funcion">paste0</span>(<span class="tok-cadena">"asistencia_"</span>, <span class="tok-funcion">Sys.Date</span>(), <span class="tok-cadena">".xlsx"</span>)
+      },
+      content <span class="tok-operador">=</span> <span class="tok-palabra">function</span>(file) {
+        writexl<span class="tok-operador">::</span><span class="tok-funcion">write_xlsx</span>(<span class="tok-funcion">datos_filtrados</span>(), file)
+      }
+    )
+  })
+}</code></pre>
+
+<h3>6. Performance</h3>
+
+<p>Apps con datos grandes requieren cuidado:</p>
+
+<ul>
+  <li><strong>Cargar una vez:</strong> los datos viven fuera del server. Cada sesión los comparte.</li>
+  <li><strong>reactive() para cómputos pesados:</strong> evita recalcular en cada output.</li>
+  <li><strong>bindCache():</strong> cachea resultados por combinación de inputs.</li>
+  <li><strong>req():</strong> evita cómputos cuando los inputs no están listos.</li>
+  <li><strong>Formatos eficientes:</strong> Parquet para datos grandes, no CSV.</li>
+</ul>
+
+<pre><code class="r">datos_filtrados <span class="tok-operador">&lt;-</span> <span class="tok-funcion">reactive</span>({
+  <span class="tok-funcion">aplicar_filtros</span>(datos, <span class="tok-funcion">filtros</span>())
+}) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">bindCache</span>(<span class="tok-funcion">filtros</span>())   <span class="tok-comentario"># cachea según filtros</span></code></pre>
+
+<h3>7. Deployment</h3>
+
+<table>
+<thead><tr><th>Opción</th><th>Cuándo</th></tr></thead>
+<tbody>
+<tr><td>shinyapps.io</td><td>Compartir con audiencia externa, hasta cierto tráfico gratis</td></tr>
+<tr><td>Posit Connect</td><td>Equipos internos con SSO, autenticación, programación de jobs</td></tr>
+<tr><td>Shiny Server (self-hosted)</td><td>Servidor propio en la institución</td></tr>
+<tr><td>Compartir el código</td><td>Para usuarios R: clonan repo, corren localmente</td></tr>
+</tbody>
+</table>
+
+<pre><code class="r"><span class="tok-comentario"># Deployment a shinyapps.io</span>
+<span class="tok-funcion">library</span>(rsconnect)
+rsconnect<span class="tok-operador">::</span><span class="tok-funcion">setAccountInfo</span>(name <span class="tok-operador">=</span> <span class="tok-cadena">"..."</span>, token <span class="tok-operador">=</span> <span class="tok-cadena">"..."</span>, secret <span class="tok-operador">=</span> <span class="tok-cadena">"..."</span>)
+rsconnect<span class="tok-operador">::</span><span class="tok-funcion">deployApp</span>(appDir <span class="tok-operador">=</span> <span class="tok-cadena">"visor-asistencia/"</span>)</code></pre>
+
+<h3>8. Módulos avanzados (referencia)</h3>
+
+<ul>
+  <li><code>shinyjs</code>: ocultar/mostrar elementos, habilitar/deshabilitar inputs.</li>
+  <li><code>shinydashboard</code> / <code>bs4Dash</code>: layouts de dashboard prearmados.</li>
+  <li><code>plotly</code>: gráficos interactivos (zoom, hover, selección).</li>
+  <li><code>leaflet</code>: mapas (relevante para tu Visor Territorial).</li>
+  <li><code>waiter</code>: spinners de carga durante cómputos largos.</li>
+  <li><code>shinyvalidate</code>: validación de formularios robusta.</li>
+</ul>
+
+<h2>Ejercicios resueltos</h2>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 1</h4>
+  <p>Estructura el esqueleto del visor de asistencia: app.R + 3 módulos. No necesita funcionar todavía, solo la arquitectura.</p>
+  <details><summary></summary>
+    <p>Crea la estructura de carpetas:</p>
+    <pre><code class="r"><span class="tok-funcion">dir.create</span>(<span class="tok-cadena">"visor-asistencia/R"</span>, recursive <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+<span class="tok-funcion">dir.create</span>(<span class="tok-cadena">"visor-asistencia/data"</span>)
+<span class="tok-funcion">dir.create</span>(<span class="tok-cadena">"visor-asistencia/www"</span>)
+
+<span class="tok-comentario"># app.R con los placeholders de módulos</span>
+<span class="tok-comentario"># R/mod_filtros.R, R/mod_grafico.R, R/mod_tabla.R</span>
+
+<span class="tok-comentario"># Inicializa con renv</span>
+<span class="tok-funcion">setwd</span>(<span class="tok-cadena">"visor-asistencia"</span>)
+renv<span class="tok-operador">::</span><span class="tok-funcion">init</span>()
+<span class="tok-funcion">install.packages</span>(<span class="tok-funcion">c</span>(<span class="tok-cadena">"shiny"</span>, <span class="tok-cadena">"bslib"</span>, <span class="tok-cadena">"DT"</span>, <span class="tok-cadena">"writexl"</span>, <span class="tok-cadena">"dplyr"</span>, <span class="tok-cadena">"ggplot2"</span>))
+renv<span class="tok-operador">::</span><span class="tok-funcion">snapshot</span>()</code></pre>
+    <p>Una vez con la estructura, los módulos se desarrollan independientemente.</p>
+  </details>
+</div>
+
+<h2>Ejercicios propuestos</h2>
+
+<ol>
+  <li>Implementa el visor completo con datos sintéticos de 73 escuelas.</li>
+  <li>Agrega un mapa con leaflet mostrando las escuelas con tasa codificada por color.</li>
+  <li>Convierte uno de los gráficos a interactivo con plotly (hover muestra nombre y tasa).</li>
+  <li>Implementa autenticación básica con <code>shinymanager</code>.</li>
+  <li>Deploya la app en shinyapps.io (tier gratuito) y compártela con un colega.</li>
+  <li>Toma el código de tu Power BI actual del Visor Territorial y migra al menos un panel a Shiny.</li>
+</ol>
+
+<h2>Cierre del curso</h2>
+
+<p>Si llegaste aquí dominaste 22 módulos: desde leer un pipeline tidyverse línea por línea hasta diseñar dashboards productivos. Las habilidades que pediste al inicio están cubiertas:</p>
+
+<ol>
+  <li><strong>Leer, modificar y auditar código R:</strong> módulos 1-11.</li>
+  <li><strong>Diseñar nuevos proyectos analíticos:</strong> módulos 8-11.</li>
+  <li><strong>Visualizar con tidyverse:</strong> módulos 12-15.</li>
+  <li><strong>Explicar tus proyectos under the hood:</strong> todos los módulos contribuyen.</li>
+  <li><strong>Análisis estadísticos avanzados:</strong> módulos 16-20.</li>
+  <li><strong>Aplicaciones Shiny:</strong> módulos 21-22.</li>
+</ol>
+
+<p>El criterio de éxito del curso era: dado un pipeline real de 200+ líneas con tidyverse + funciones propias + Quarto, poder explicar cada bloque, modificarlo y auditarlo sin asistencia. Si abres tu pipeline de minutas con esa lente y todo te parece familiar, el curso cumplió.</p>
+
+<p>Lo que sigue es práctica deliberada. Cada nuevo proyecto consolida lo aprendido. Cuando un concepto del curso se sienta confuso, vuelve a su módulo — son referencia, no solo lectura inicial.</p>
+
+<nav class="nav-modulo">
+  <a href="21-shiny-fundamentos.html" class="anterior">
+    <span class="etiqueta">Anterior</span>
+    Módulo 21 · Shiny fundamentos
+  </a>
+  <a href="../index.html" class="siguiente">
+    <span class="etiqueta">Fin del curso</span>
+    Volver al índice
+  </a>
+</nav>
+
+</main>
+</body>
+</html>

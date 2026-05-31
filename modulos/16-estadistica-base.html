@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Módulo 16 · Estadística descriptiva e inferencial — Curso de R y Positron</title>
+<link rel="stylesheet" href="../assets/estilos.css">
+</head>
+<body>
+<main class="contenedor">
+
+<a href="../index.html" class="volver">Volver al índice</a>
+
+<div class="modulo-meta">
+  Módulo 16 <span class="tipo">Fundamental</span>
+</div>
+<h1>Estadística descriptiva e inferencial</h1>
+
+<div class="ficha">
+  <dl>
+    <dt>Objetivo</dt><dd>Aplicar estadística clásica en R con criterio, distinguiendo cuándo cada prueba es apropiada.</dd>
+    <dt>Duración</dt><dd>6 h</dd>
+    <dt>Prerrequisitos</dt><dd>Módulo 6.</dd>
+    <dt>Criterio de dominio</dt><dd>Reportar una comparación SLEP vs. región con prueba apropiada, supuestos verificados y diagnósticos.</dd>
+    <dt>Anclaje real</dt><dd>Comparativos SIMCE SLEP vs. Resto de Valparaíso.</dd>
+  </dl>
+</div>
+
+<h2>Introducción</h2>
+
+<p>Este módulo cubre estadística clásica en R: distribuciones, pruebas de hipótesis, correlaciones y regresión lineal. No es un curso de estadística — asume que conoces qué es un t-test y un p-value. El foco es <em>cómo</em> se aplica en R con criterio, y cómo se reporta en una minuta técnica.</p>
+
+<p>Las pruebas inferenciales en educación tienen sutilezas: tamaños de muestra grandes hacen significativos efectos triviales; muestras pequeñas pueden ocultar efectos reales. Aprender a reportar magnitud (no solo p-value) y a verificar supuestos es lo que separa una conclusión rigurosa de una decorativa.</p>
+
+<h2>Contenido</h2>
+
+<h3>1. Estadística descriptiva</h3>
+
+<pre><code class="r">x <span class="tok-operador">&lt;-</span> <span class="tok-funcion">c</span>(<span class="tok-numero">0.85</span>, <span class="tok-numero">0.92</span>, <span class="tok-numero">0.78</span>, <span class="tok-numero">0.81</span>, <span class="tok-numero">0.88</span>, <span class="tok-palabra">NA</span>, <span class="tok-numero">0.95</span>)
+
+<span class="tok-funcion">mean</span>(x, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)         <span class="tok-comentario"># media</span>
+<span class="tok-funcion">median</span>(x, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)       <span class="tok-comentario"># mediana</span>
+<span class="tok-funcion">sd</span>(x, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)           <span class="tok-comentario"># desviación estándar</span>
+<span class="tok-funcion">var</span>(x, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)          <span class="tok-comentario"># varianza</span>
+<span class="tok-funcion">quantile</span>(x, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>, probs <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">0.25</span>, <span class="tok-numero">0.5</span>, <span class="tok-numero">0.75</span>))
+<span class="tok-funcion">range</span>(x, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)        <span class="tok-comentario"># min y max</span>
+<span class="tok-funcion">IQR</span>(x, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)          <span class="tok-comentario"># rango intercuartil</span>
+
+<span class="tok-comentario"># Resumen completo</span>
+<span class="tok-funcion">summary</span>(x)
+
+<span class="tok-comentario"># Con dplyr para múltiples grupos</span>
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(
+    n      <span class="tok-operador">=</span> <span class="tok-funcion">sum</span>(<span class="tok-operador">!</span><span class="tok-funcion">is.na</span>(tasa)),
+    media  <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(tasa, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+    sd     <span class="tok-operador">=</span> <span class="tok-funcion">sd</span>(tasa, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+    p25    <span class="tok-operador">=</span> <span class="tok-funcion">quantile</span>(tasa, <span class="tok-numero">0.25</span>, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+    p50    <span class="tok-operador">=</span> <span class="tok-funcion">median</span>(tasa, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+    p75    <span class="tok-operador">=</span> <span class="tok-funcion">quantile</span>(tasa, <span class="tok-numero">0.75</span>, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+    .by <span class="tok-operador">=</span> comuna
+  )</code></pre>
+
+<p>Para reportes ejecutivos, conviene siempre incluir <code>n</code>: la media de 3 escuelas y la media de 73 escuelas merecen lecturas distintas.</p>
+
+<h3>2. Distribuciones</h3>
+
+<p>Visualiza antes de testear. Un histograma o densidad te dice más que cualquier prueba de normalidad.</p>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(ggplot2)
+
+<span class="tok-funcion">ggplot</span>(escuelas, <span class="tok-funcion">aes</span>(tasa)) <span class="tok-operador">+</span>
+  <span class="tok-funcion">geom_histogram</span>(bins <span class="tok-operador">=</span> <span class="tok-numero">20</span>, fill <span class="tok-operador">=</span> <span class="tok-cadena">"#0062A0"</span>, alpha <span class="tok-operador">=</span> <span class="tok-numero">0.7</span>) <span class="tok-operador">+</span>
+  <span class="tok-funcion">geom_vline</span>(xintercept <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(escuelas$tasa, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+             color <span class="tok-operador">=</span> <span class="tok-cadena">"red"</span>, linetype <span class="tok-operador">=</span> <span class="tok-cadena">"dashed"</span>) <span class="tok-operador">+</span>
+  <span class="tok-funcion">labs</span>(x <span class="tok-operador">=</span> <span class="tok-cadena">"Tasa de asistencia"</span>, y <span class="tok-operador">=</span> <span class="tok-cadena">"N escuelas"</span>)
+
+<span class="tok-comentario"># QQ-plot para evaluar normalidad</span>
+<span class="tok-funcion">ggplot</span>(escuelas, <span class="tok-funcion">aes</span>(sample <span class="tok-operador">=</span> tasa)) <span class="tok-operador">+</span>
+  <span class="tok-funcion">stat_qq</span>() <span class="tok-operador">+</span>
+  <span class="tok-funcion">stat_qq_line</span>()
+
+<span class="tok-comentario"># Pruebas formales (interpretar con cautela en n grandes)</span>
+<span class="tok-funcion">shapiro.test</span>(escuelas$tasa)         <span class="tok-comentario"># H0: distribución normal</span></code></pre>
+
+<div class="aviso"><strong>Pruebas de normalidad con n grande</strong>
+Con n &gt; 100 (típico en SLEP), <code>shapiro.test()</code> rechaza casi siempre porque detecta desviaciones triviales de la normal. Confía más en QQ-plot e histograma. La normalidad estricta rara vez importa: muchas pruebas (t-test, regresión) son robustas con muestras razonables.
+</div>
+
+<h3>3. Comparar dos grupos</h3>
+
+<pre><code class="r"><span class="tok-comentario"># T-test (medias)</span>
+<span class="tok-funcion">t.test</span>(tasa <span class="tok-operador">~</span> grupo, data <span class="tok-operador">=</span> comparativo)
+<span class="tok-comentario"># H0: las medias son iguales</span>
+
+<span class="tok-comentario"># T-test pareado (mismas escuelas, dos tiempos)</span>
+<span class="tok-funcion">t.test</span>(tasa_2023, tasa_2024, paired <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+
+<span class="tok-comentario"># Wilcoxon (no asume normalidad)</span>
+<span class="tok-funcion">wilcox.test</span>(tasa <span class="tok-operador">~</span> grupo, data <span class="tok-operador">=</span> comparativo)
+
+<span class="tok-comentario"># Reportar con magnitud, no solo p-value:</span>
+<span class="tok-funcion">library</span>(effectsize)
+<span class="tok-funcion">cohens_d</span>(tasa <span class="tok-operador">~</span> grupo, data <span class="tok-operador">=</span> comparativo)
+<span class="tok-comentario"># d ≈ 0.2 pequeño, 0.5 mediano, 0.8 grande</span></code></pre>
+
+<h3>4. Comparar más de dos grupos</h3>
+
+<pre><code class="r"><span class="tok-comentario"># ANOVA</span>
+modelo <span class="tok-operador">&lt;-</span> <span class="tok-funcion">aov</span>(tasa <span class="tok-operador">~</span> comuna, data <span class="tok-operador">=</span> escuelas)
+<span class="tok-funcion">summary</span>(modelo)
+
+<span class="tok-comentario"># Post-hoc (cuál grupo difiere de cuál)</span>
+<span class="tok-funcion">TukeyHSD</span>(modelo)
+
+<span class="tok-comentario"># Kruskal-Wallis (no paramétrico)</span>
+<span class="tok-funcion">kruskal.test</span>(tasa <span class="tok-operador">~</span> comuna, data <span class="tok-operador">=</span> escuelas)</code></pre>
+
+<h3>5. Variables categóricas</h3>
+
+<pre><code class="r"><span class="tok-comentario"># Tabla de contingencia</span>
+tabla <span class="tok-operador">&lt;-</span> <span class="tok-funcion">table</span>(escuelas$comuna, escuelas$nivel_riesgo)
+
+<span class="tok-comentario"># Chi-cuadrado</span>
+<span class="tok-funcion">chisq.test</span>(tabla)
+<span class="tok-comentario"># H0: las variables son independientes</span>
+
+<span class="tok-comentario"># Fisher (preferible si hay celdas con conteo &lt; 5)</span>
+<span class="tok-funcion">fisher.test</span>(tabla)
+
+<span class="tok-comentario"># Tamaño del efecto</span>
+<span class="tok-funcion">library</span>(effectsize)
+<span class="tok-funcion">cramers_v</span>(tabla)
+<span class="tok-comentario"># V ≈ 0.1 débil, 0.3 moderado, 0.5 fuerte</span></code></pre>
+
+<h3>6. Correlación</h3>
+
+<pre><code class="r"><span class="tok-funcion">cor</span>(escuelas$matricula, escuelas$tasa, use <span class="tok-operador">=</span> <span class="tok-cadena">"complete.obs"</span>)
+
+<span class="tok-comentario"># Con prueba de significancia</span>
+<span class="tok-funcion">cor.test</span>(escuelas$matricula, escuelas$tasa)
+
+<span class="tok-comentario"># Spearman (rangos, no asume linealidad)</span>
+<span class="tok-funcion">cor.test</span>(escuelas$matricula, escuelas$tasa, method <span class="tok-operador">=</span> <span class="tok-cadena">"spearman"</span>)
+
+<span class="tok-comentario"># Matriz de correlaciones</span>
+escuelas <span class="tok-pipe">|&gt;</span>
+  dplyr<span class="tok-operador">::</span><span class="tok-funcion">select</span>(matricula, tasa, ive, asistencia_2023) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">cor</span>(use <span class="tok-operador">=</span> <span class="tok-cadena">"complete.obs"</span>)</code></pre>
+
+<h3>7. Regresión lineal</h3>
+
+<pre><code class="r"><span class="tok-comentario"># Modelo simple</span>
+m1 <span class="tok-operador">&lt;-</span> <span class="tok-funcion">lm</span>(tasa <span class="tok-operador">~</span> matricula, data <span class="tok-operador">=</span> escuelas)
+<span class="tok-funcion">summary</span>(m1)
+
+<span class="tok-comentario"># Modelo múltiple</span>
+m2 <span class="tok-operador">&lt;-</span> <span class="tok-funcion">lm</span>(tasa <span class="tok-operador">~</span> matricula <span class="tok-operador">+</span> ive <span class="tok-operador">+</span> comuna, data <span class="tok-operador">=</span> escuelas)
+<span class="tok-funcion">summary</span>(m2)
+
+<span class="tok-comentario"># Diagnósticos visuales</span>
+<span class="tok-funcion">par</span>(mfrow <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">2</span>, <span class="tok-numero">2</span>))
+<span class="tok-funcion">plot</span>(m2)
+<span class="tok-funcion">par</span>(mfrow <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">1</span>, <span class="tok-numero">1</span>))
+<span class="tok-comentario"># Residuals vs Fitted: linealidad</span>
+<span class="tok-comentario"># Q-Q: normalidad de residuos</span>
+<span class="tok-comentario"># Scale-Location: homocedasticidad</span>
+<span class="tok-comentario"># Leverage: observaciones influyentes</span>
+
+<span class="tok-comentario"># Tidy con broom</span>
+<span class="tok-funcion">library</span>(broom)
+<span class="tok-funcion">tidy</span>(m2)        <span class="tok-comentario"># tibble con coeficientes, errores, p-values</span>
+<span class="tok-funcion">glance</span>(m2)      <span class="tok-comentario"># tibble con R², AIC, etc.</span>
+<span class="tok-funcion">augment</span>(m2)     <span class="tok-comentario"># data original + predicciones + residuos</span></code></pre>
+
+<h3>8. Reportar en una minuta</h3>
+
+<p>Formato sugerido para comunicar resultados:</p>
+
+<blockquote>
+La tasa de asistencia promedio en SLEP Costa Central fue de 86,3%
+(<em>n</em> = 73 escuelas, <em>DE</em> = 5,8), significativamente menor que
+en el resto de la región (89,1%, <em>n</em> = 412, <em>DE</em> = 4,9;
+<em>t</em>(124) = -3,82, <em>p</em> &lt; .001, <em>d</em> = 0,52).
+La diferencia equivale a un efecto mediano según convención de Cohen.
+</blockquote>
+
+<p>Tres componentes obligatorios: descriptivos (media, n, sd), estadístico de prueba con grados de libertad, tamaño del efecto. El p-value solo no es suficiente.</p>
+
+<h2>Ejercicios resueltos</h2>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 1</h4>
+  <p>Compara la tasa de asistencia entre SLEP y Resto Valparaíso. Reporta con magnitud del efecto.</p>
+  <details><summary></summary>
+    <pre><code class="r"><span class="tok-funcion">library</span>(effectsize)
+
+<span class="tok-comentario"># Descriptivos</span>
+descriptivos <span class="tok-operador">&lt;-</span> comparativo <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(
+    n <span class="tok-operador">=</span> <span class="tok-funcion">n</span>(),
+    media <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(tasa, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+    sd <span class="tok-operador">=</span> <span class="tok-funcion">sd</span>(tasa, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+    .by <span class="tok-operador">=</span> grupo
+  )
+
+<span class="tok-comentario"># T-test</span>
+test <span class="tok-operador">&lt;-</span> <span class="tok-funcion">t.test</span>(tasa <span class="tok-operador">~</span> grupo, data <span class="tok-operador">=</span> comparativo)
+
+<span class="tok-comentario"># Tamaño del efecto</span>
+d <span class="tok-operador">&lt;-</span> <span class="tok-funcion">cohens_d</span>(tasa <span class="tok-operador">~</span> grupo, data <span class="tok-operador">=</span> comparativo)
+
+<span class="tok-comentario"># Reporte</span>
+<span class="tok-funcion">cat</span>(<span class="tok-funcion">sprintf</span>(
+  <span class="tok-cadena">"SLEP: M = %.2f, DE = %.2f, n = %d\nResto: M = %.2f, DE = %.2f, n = %d\n"</span>,
+  descriptivos$media[<span class="tok-numero">1</span>], descriptivos$sd[<span class="tok-numero">1</span>], descriptivos$n[<span class="tok-numero">1</span>],
+  descriptivos$media[<span class="tok-numero">2</span>], descriptivos$sd[<span class="tok-numero">2</span>], descriptivos$n[<span class="tok-numero">2</span>]
+))
+<span class="tok-funcion">cat</span>(<span class="tok-funcion">sprintf</span>(<span class="tok-cadena">"t(%.0f) = %.2f, p = %.4f, d = %.2f\n"</span>,
+  test$parameter, test$statistic, test$p.value, d$Cohens_d))</code></pre>
+  </details>
+</div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 2</h4>
+  <p>Regresión: ¿cuánta variación en la tasa de asistencia explica el IVE? Reporta R² y diagnóstico de supuestos.</p>
+  <details><summary></summary>
+    <pre><code class="r"><span class="tok-funcion">library</span>(broom)
+
+m <span class="tok-operador">&lt;-</span> <span class="tok-funcion">lm</span>(tasa <span class="tok-operador">~</span> ive, data <span class="tok-operador">=</span> escuelas)
+
+<span class="tok-comentario"># Coeficientes y significancia</span>
+<span class="tok-funcion">tidy</span>(m)
+
+<span class="tok-comentario"># R² y otros estadísticos globales</span>
+<span class="tok-funcion">glance</span>(m) <span class="tok-pipe">|&gt;</span> dplyr<span class="tok-operador">::</span><span class="tok-funcion">select</span>(r.squared, adj.r.squared, p.value, df.residual)
+
+<span class="tok-comentario"># Diagnóstico visual</span>
+<span class="tok-funcion">par</span>(mfrow <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">2</span>, <span class="tok-numero">2</span>))
+<span class="tok-funcion">plot</span>(m)
+
+<span class="tok-comentario"># Reporte</span>
+glance_m <span class="tok-operador">&lt;-</span> <span class="tok-funcion">glance</span>(m)
+tidy_m <span class="tok-operador">&lt;-</span> <span class="tok-funcion">tidy</span>(m)
+<span class="tok-funcion">cat</span>(<span class="tok-funcion">sprintf</span>(
+  <span class="tok-cadena">"tasa = %.3f + %.5f * ive\nR² = %.3f (p &lt; %.4f)\n"</span>,
+  tidy_m$estimate[<span class="tok-numero">1</span>], tidy_m$estimate[<span class="tok-numero">2</span>],
+  glance_m$r.squared, glance_m$p.value
+))</code></pre>
+  </details>
+</div>
+
+<h2>Ejercicios propuestos</h2>
+
+<ol>
+  <li>Toma un dataset real (asistencia o SIMCE). Genera la tabla de descriptivos completa por comuna con n, media, mediana, sd, p25 y p75.</li>
+  <li>Compara tasas SIMCE entre dos años con t-test pareado (mismas escuelas). Reporta con tamaño del efecto.</li>
+  <li>Construye un modelo de regresión múltiple que explique tasa de asistencia en función de IVE, matrícula y comuna. Audita los diagnósticos.</li>
+  <li>Investiga la diferencia entre <code>aov()</code> y <code>lm()</code> en R. ¿Por qué muchas veces se prefiere lm para análisis de varianza?</li>
+  <li>Aplica <code>broom::tidy()</code> a un modelo y construye una tabla flextable con coeficientes y significancia.</li>
+  <li>Toma un test con p &lt; .001 y n grande. ¿Cuál es el tamaño del efecto? ¿Es relevante en la práctica aunque sea estadísticamente significativo?</li>
+</ol>
+
+<h2>Cierre</h2>
+
+<p>La estadística clásica en R es directa: cada prueba es una función y los resultados se obtienen en una línea. Lo difícil no es ejecutarla, sino elegir la prueba correcta, verificar sus supuestos y reportar magnitud además de significancia. Con esto cubierto, el módulo 18 (modelos mixtos) entra al territorio donde tus datos longitudinales requieren más sofisticación.</p>
+
+<nav class="nav-modulo">
+  <a href="15-quarto-end-to-end.html" class="anterior">
+    <span class="etiqueta">Anterior</span>
+    Módulo 15 · Quarto end-to-end
+  </a>
+  <a href="17-datos-masivos.html" class="siguiente">
+    <span class="etiqueta">Siguiente</span>
+    Módulo 17 · Datos masivos
+  </a>
+</nav>
+
+</main>
+</body>
+</html>

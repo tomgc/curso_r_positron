@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Módulo 7 · tidyr y limpieza — Curso de R y Positron</title>
+<link rel="stylesheet" href="../assets/estilos.css">
+</head>
+<body>
+<main class="contenedor">
+
+<a href="../index.html" class="volver">Volver al índice</a>
+
+<div class="modulo-meta">
+  Módulo 7 <span class="tipo">Fundamental</span>
+</div>
+<h1>tidyr y limpieza de datos</h1>
+
+<div class="ficha">
+  <dl>
+    <dt>Objetivo</dt><dd>Reformatear y limpiar datos sucios hasta dejarlos analizables.</dd>
+    <dt>Duración</dt><dd>6 h</dd>
+    <dt>Prerrequisitos</dt><dd>Módulo 6.</dd>
+    <dt>Criterio de dominio</dt><dd>Tomar 10 Excels mensuales con formatos heterogéneos y devolver un único tibble en formato largo, limpio y validado.</dd>
+    <dt>Anclaje real</dt><dd>Consolidación de archivos Excel mensuales en un único dataframe largo.</dd>
+  </dl>
+</div>
+
+<h2>Introducción</h2>
+
+<p>El 80% del tiempo en análisis es limpiar datos. Este módulo cubre las herramientas que usarás para esa fase: pivotado entre formatos ancho y largo, normalización de nombres, manipulación de strings y fechas, y manejo de variables categóricas.</p>
+
+<p>Es un módulo "ancho": muchas herramientas pequeñas, cada una resolviendo un problema específico. La habilidad central es <strong>reconocer el problema</strong> y elegir la herramienta correcta — no memorizar todas las funciones.</p>
+
+<h2>Contenido</h2>
+
+<h3>1. Formato ancho vs largo</h3>
+
+<p>En formato <strong>ancho</strong>, cada observación está en una fila y cada variable en una columna. Cómodo para leer humanos: una columna por mes, una fila por escuela. En formato <strong>largo</strong>, hay una fila por cada combinación observación-variable: rbd, mes, valor. Necesario para casi todo ggplot, dplyr con .by, modelos.</p>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(tidyr)
+
+<span class="tok-comentario"># Formato ancho típico de Excel</span>
+asistencia_ancho <span class="tok-operador">&lt;-</span> <span class="tok-funcion">tribble</span>(
+  <span class="tok-operador">~</span>rbd,   <span class="tok-operador">~</span>marzo, <span class="tok-operador">~</span>abril, <span class="tok-operador">~</span>mayo,
+  <span class="tok-numero">1234</span>,   <span class="tok-numero">0.92</span>,   <span class="tok-numero">0.88</span>,   <span class="tok-numero">0.85</span>,
+  <span class="tok-numero">5678</span>,   <span class="tok-numero">0.78</span>,   <span class="tok-numero">0.81</span>,   <span class="tok-numero">0.79</span>
+)
+
+<span class="tok-comentario"># Pivotar a largo</span>
+asistencia_largo <span class="tok-operador">&lt;-</span> asistencia_ancho <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">pivot_longer</span>(
+    cols <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(marzo, abril, mayo),
+    names_to <span class="tok-operador">=</span> <span class="tok-cadena">"mes"</span>,
+    values_to <span class="tok-operador">=</span> <span class="tok-cadena">"tasa"</span>
+  )
+
+<span class="tok-comentario"># rbd    mes    tasa</span>
+<span class="tok-comentario"># 1234   marzo  0.92</span>
+<span class="tok-comentario"># 1234   abril  0.88</span>
+<span class="tok-comentario"># 1234   mayo   0.85</span>
+<span class="tok-comentario"># 5678   marzo  0.78</span>
+<span class="tok-comentario"># ...</span>
+
+<span class="tok-comentario"># Volver a ancho</span>
+asistencia_largo <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">pivot_wider</span>(names_from <span class="tok-operador">=</span> mes, values_from <span class="tok-operador">=</span> tasa)</code></pre>
+
+<div class="dato-clave"><strong>Regla práctica</strong>
+Si tu análisis va a usar la variable mes como dimensión (groupby, color en ggplot, eje X), necesitas formato largo. Si vas a presentar una tabla para humanos, conviertes a ancho al final como paso de presentación.
+</div>
+
+<h3>2. pivot_longer avanzado</h3>
+
+<p>Cuando los nombres de columna codifican múltiples variables (ej. <code>tasa_2023_marzo, n_2023_marzo, tasa_2024_marzo</code>), pivot_longer puede descomponerlos en una sola pasada.</p>
+
+<pre><code class="r"><span class="tok-comentario"># Caso: tasa_2023_marzo, n_2023_marzo, tasa_2024_marzo, n_2024_marzo...</span>
+datos <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">pivot_longer</span>(
+    cols <span class="tok-operador">=</span> <span class="tok-operador">-</span>rbd,
+    names_to <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"variable"</span>, <span class="tok-cadena">"anio"</span>, <span class="tok-cadena">"mes"</span>),
+    names_sep <span class="tok-operador">=</span> <span class="tok-cadena">"_"</span>,
+    values_to <span class="tok-operador">=</span> <span class="tok-cadena">"valor"</span>
+  ) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">pivot_wider</span>(names_from <span class="tok-operador">=</span> variable, values_from <span class="tok-operador">=</span> valor)
+<span class="tok-comentario"># Devuelve: rbd, anio, mes, tasa, n (una fila por rbd-anio-mes)</span>
+
+<span class="tok-comentario"># Con regex en lugar de separador fijo</span>
+datos <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">pivot_longer</span>(
+    cols <span class="tok-operador">=</span> <span class="tok-funcion">matches</span>(<span class="tok-cadena">"^(tasa|n)_\\d{4}_"</span>),
+    names_pattern <span class="tok-operador">=</span> <span class="tok-cadena">"(tasa|n)_(\\d{4})_(.+)"</span>,
+    names_to <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"variable"</span>, <span class="tok-cadena">"anio"</span>, <span class="tok-cadena">"mes"</span>)
+  )</code></pre>
+
+<h3>3. janitor::clean_names</h3>
+
+<p>Los nombres de columna de Excel suelen tener mayúsculas, acentos, espacios y caracteres especiales. <code>janitor::clean_names()</code> los normaliza en un paso.</p>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(janitor)
+
+datos_excel <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">clean_names</span>()
+
+<span class="tok-comentario"># Tomas:     RBD, Nombre Escuela, % Asistencia, N° Estudiantes</span>
+<span class="tok-comentario"># Devuelve:  rbd, nombre_escuela, percent_asistencia, n_estudiantes</span>
+
+<span class="tok-comentario"># Con estilo distinto</span>
+datos_excel <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">clean_names</span>(case <span class="tok-operador">=</span> <span class="tok-cadena">"small_camel"</span>)
+<span class="tok-comentario"># rbd, nombreEscuela, percentAsistencia, nEstudiantes</span></code></pre>
+
+<p>Otras funciones de janitor que vale la pena conocer:</p>
+
+<ul>
+  <li><code>remove_empty()</code> — elimina filas o columnas totalmente vacías.</li>
+  <li><code>get_dupes()</code> — encuentra duplicados según columnas indicadas.</li>
+  <li><code>tabyl()</code> — tabla cruzada con porcentajes integrados.</li>
+  <li><code>excel_numeric_to_date()</code> — convierte serial numérico de Excel a Date sin recordar el origen.</li>
+</ul>
+
+<h3>4. stringr para manipulación de strings</h3>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(stringr)
+
+<span class="tok-comentario"># Detección</span>
+<span class="tok-funcion">str_detect</span>(<span class="tok-cadena">"Escuela Nº 12"</span>, <span class="tok-cadena">"\\d+"</span>)          <span class="tok-comentario"># TRUE</span>
+<span class="tok-funcion">str_detect</span>(<span class="tok-funcion">c</span>(<span class="tok-cadena">"Viña"</span>, <span class="tok-cadena">"Concón"</span>), <span class="tok-cadena">"ñ"</span>)         <span class="tok-comentario"># TRUE TRUE</span>
+
+<span class="tok-comentario"># Extracción</span>
+<span class="tok-funcion">str_extract</span>(<span class="tok-cadena">"Escuela Nº 12"</span>, <span class="tok-cadena">"\\d+"</span>)          <span class="tok-comentario"># "12"</span>
+<span class="tok-funcion">str_extract_all</span>(<span class="tok-cadena">"Tel: 32-1234, 9-5678"</span>, <span class="tok-cadena">"\\d+"</span>)
+
+<span class="tok-comentario"># Reemplazo</span>
+<span class="tok-funcion">str_replace</span>(<span class="tok-cadena">"Escuela A,B,C"</span>, <span class="tok-cadena">","</span>, <span class="tok-cadena">"; "</span>)       <span class="tok-comentario"># solo primera ocurrencia</span>
+<span class="tok-funcion">str_replace_all</span>(<span class="tok-cadena">"a,b,c"</span>, <span class="tok-cadena">","</span>, <span class="tok-cadena">"; "</span>)           <span class="tok-comentario"># todas</span>
+
+<span class="tok-comentario"># Padding y trimming</span>
+<span class="tok-funcion">str_pad</span>(<span class="tok-cadena">"12"</span>, width <span class="tok-operador">=</span> <span class="tok-numero">5</span>, pad <span class="tok-operador">=</span> <span class="tok-cadena">"0"</span>)           <span class="tok-comentario"># "00012"</span>
+<span class="tok-funcion">str_trim</span>(<span class="tok-cadena">"  texto  "</span>)                          <span class="tok-comentario"># "texto"</span>
+<span class="tok-funcion">str_squish</span>(<span class="tok-cadena">"  texto   con   espacios  "</span>)      <span class="tok-comentario"># "texto con espacios"</span>
+
+<span class="tok-comentario"># Mayúsculas/minúsculas</span>
+<span class="tok-funcion">str_to_lower</span>(<span class="tok-cadena">"VIÑA"</span>)                           <span class="tok-comentario"># "viña"</span>
+<span class="tok-funcion">str_to_title</span>(<span class="tok-cadena">"escuela del mar"</span>)                <span class="tok-comentario"># "Escuela Del Mar"</span>
+
+<span class="tok-comentario"># Split</span>
+<span class="tok-funcion">str_split</span>(<span class="tok-cadena">"a,b,c,d"</span>, <span class="tok-cadena">","</span>, simplify <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+<span class="tok-comentario"># matriz: "a" "b" "c" "d"</span></code></pre>
+
+<div class="aviso"><strong>Regex en R</strong>
+En R los backslashes se duplican en strings: <code>"\\d+"</code> es la regex <code>\d+</code> (uno o más dígitos). Esto rompe a todos los que vienen de Python o JavaScript la primera vez. La alternativa moderna: usa raw strings <code>r"(\d+)"</code> que evitan el escape doble.
+</div>
+
+<pre><code class="r"><span class="tok-comentario"># Con raw string (R 4.0+)</span>
+<span class="tok-funcion">str_extract</span>(<span class="tok-cadena">"RBD 1234"</span>, r<span class="tok-cadena">"(\d+)"</span>)   <span class="tok-comentario"># "1234"</span></code></pre>
+
+<h3>5. lubridate: fechas y tiempos</h3>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(lubridate)
+
+<span class="tok-comentario"># Parsing flexible</span>
+<span class="tok-funcion">ymd</span>(<span class="tok-cadena">"2024-03-15"</span>)          <span class="tok-comentario"># Date</span>
+<span class="tok-funcion">dmy</span>(<span class="tok-cadena">"15/03/2024"</span>)          <span class="tok-comentario"># Date</span>
+<span class="tok-funcion">dmy_hm</span>(<span class="tok-cadena">"15/03/2024 09:30"</span>) <span class="tok-comentario"># POSIXct</span>
+
+<span class="tok-comentario"># Componentes</span>
+fecha <span class="tok-operador">&lt;-</span> <span class="tok-funcion">ymd</span>(<span class="tok-cadena">"2024-03-15"</span>)
+<span class="tok-funcion">year</span>(fecha)                <span class="tok-comentario"># 2024</span>
+<span class="tok-funcion">month</span>(fecha, label <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>) <span class="tok-comentario"># "mar"</span>
+<span class="tok-funcion">wday</span>(fecha, label <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>, week_start <span class="tok-operador">=</span> <span class="tok-numero">1</span>)  <span class="tok-comentario"># "vie"</span>
+
+<span class="tok-comentario"># Aritmética</span>
+fecha <span class="tok-operador">+</span> <span class="tok-funcion">days</span>(<span class="tok-numero">7</span>)
+fecha <span class="tok-operador">+</span> <span class="tok-funcion">months</span>(<span class="tok-numero">1</span>)
+fecha <span class="tok-operador">%--%</span> (fecha <span class="tok-operador">+</span> <span class="tok-funcion">days</span>(<span class="tok-numero">45</span>)) <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">as.duration</span>()
+
+<span class="tok-comentario"># Filtrar por rango</span>
+df <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(fecha <span class="tok-operador">&gt;=</span> <span class="tok-funcion">ymd</span>(<span class="tok-cadena">"2024-03-01"</span>), fecha <span class="tok-operador">&lt;=</span> <span class="tok-funcion">ymd</span>(<span class="tok-cadena">"2024-12-31"</span>))
+
+<span class="tok-comentario"># Mes y año combinados para agrupar</span>
+df <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(anio_mes <span class="tok-operador">=</span> <span class="tok-funcion">floor_date</span>(fecha, <span class="tok-cadena">"month"</span>)) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio), .by <span class="tok-operador">=</span> anio_mes)</code></pre>
+
+<div class="dato-clave"><strong>Trampa Excel</strong>
+Excel usa 1899-12-30 como origen, no 1970-01-01. Cuando lees fechas como serial number desde Excel, siempre usa <code>as.Date(x, origin = "1899-12-30")</code> o el helper <code>janitor::excel_numeric_to_date()</code>. Además, las celdas vacías a veces se importan como 1900-01-01 (el serial 1) — conviértelas a NA explícitamente:
+<pre><code class="r">df <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(fecha <span class="tok-operador">=</span> <span class="tok-funcion">if_else</span>(fecha <span class="tok-operador">==</span> <span class="tok-funcion">ymd</span>(<span class="tok-cadena">"1900-01-01"</span>), <span class="tok-palabra">NA</span>, fecha))</code></pre>
+</div>
+
+<h3>6. forcats: factores manejables</h3>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(forcats)
+
+comunas <span class="tok-operador">&lt;-</span> <span class="tok-funcion">factor</span>(<span class="tok-funcion">c</span>(<span class="tok-cadena">"Viña"</span>, <span class="tok-cadena">"Concón"</span>, <span class="tok-cadena">"Quintero"</span>, <span class="tok-cadena">"Viña"</span>, <span class="tok-cadena">"Puchuncaví"</span>))
+
+<span class="tok-comentario"># Reordenar por frecuencia (útil para ggplot)</span>
+<span class="tok-funcion">fct_infreq</span>(comunas)
+
+<span class="tok-comentario"># Reordenar por otra variable (mediana de y, por ejemplo)</span>
+df <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(comuna <span class="tok-operador">=</span> <span class="tok-funcion">fct_reorder</span>(comuna, asistencia, .fun <span class="tok-operador">=</span> median))
+
+<span class="tok-comentario"># Agrupar niveles raros en "Otros"</span>
+<span class="tok-funcion">fct_lump_n</span>(comunas, n <span class="tok-operador">=</span> <span class="tok-numero">2</span>)        <span class="tok-comentario"># mantiene las 2 más frecuentes</span>
+<span class="tok-funcion">fct_lump_prop</span>(comunas, prop <span class="tok-operador">=</span> <span class="tok-numero">0.1</span>)  <span class="tok-comentario"># mantiene las que pesan más de 10%</span>
+
+<span class="tok-comentario"># Recodificar</span>
+<span class="tok-funcion">fct_recode</span>(comunas,
+  <span class="tok-cadena">"Viña del Mar"</span> <span class="tok-operador">=</span> <span class="tok-cadena">"Viña"</span>,
+  <span class="tok-cadena">"Puchuncaví"</span> <span class="tok-operador">=</span> <span class="tok-cadena">"Puchuncaví"</span>
+)
+
+<span class="tok-comentario"># Colapsar varios niveles en uno</span>
+<span class="tok-funcion">fct_collapse</span>(comunas,
+  <span class="tok-cadena">"Cordón industrial"</span> <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"Quintero"</span>, <span class="tok-cadena">"Puchuncaví"</span>),
+  <span class="tok-cadena">"Borde costero"</span> <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"Viña"</span>, <span class="tok-cadena">"Concón"</span>)
+)</code></pre>
+
+<h3>7. Pipeline real: consolidar Excels mensuales</h3>
+
+<p>Caso típico SLEP: una carpeta con 10 archivos Excel (uno por mes), cada uno con la misma estructura pero nombres de columnas ligeramente distintos, fechas como serial Excel y celdas vacías mezcladas.</p>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(readxl)
+<span class="tok-funcion">library</span>(purrr)
+<span class="tok-funcion">library</span>(dplyr)
+<span class="tok-funcion">library</span>(janitor)
+<span class="tok-funcion">library</span>(here)
+<span class="tok-funcion">library</span>(lubridate)
+
+archivos <span class="tok-operador">&lt;-</span> <span class="tok-funcion">list.files</span>(
+  <span class="tok-funcion">here</span>(<span class="tok-cadena">"data"</span>, <span class="tok-cadena">"asistencia_2025"</span>),
+  pattern <span class="tok-operador">=</span> <span class="tok-cadena">"\\.xlsx$"</span>,
+  full.names <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>
+)
+
+consolidado <span class="tok-operador">&lt;-</span> archivos <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">set_names</span>(\(x) <span class="tok-funcion">basename</span>(x)) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">map</span>(\(ruta) {
+    <span class="tok-funcion">read_excel</span>(ruta) <span class="tok-pipe">|&gt;</span>
+      <span class="tok-funcion">clean_names</span>() <span class="tok-pipe">|&gt;</span>
+      <span class="tok-funcion">mutate</span>(
+        archivo_origen <span class="tok-operador">=</span> <span class="tok-funcion">basename</span>(ruta),
+        fecha <span class="tok-operador">=</span> <span class="tok-funcion">as.Date</span>(fecha, origin <span class="tok-operador">=</span> <span class="tok-cadena">"1899-12-30"</span>)
+      ) <span class="tok-pipe">|&gt;</span>
+      <span class="tok-funcion">filter</span>(<span class="tok-operador">!</span><span class="tok-funcion">is.na</span>(fecha), fecha <span class="tok-operador">!=</span> <span class="tok-funcion">ymd</span>(<span class="tok-cadena">"1900-01-01"</span>))
+  }) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">list_rbind</span>()
+
+<span class="tok-comentario"># Validar</span>
+consolidado <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(
+    n <span class="tok-operador">=</span> <span class="tok-funcion">n</span>(),
+    fechas <span class="tok-operador">=</span> <span class="tok-funcion">paste</span>(<span class="tok-funcion">range</span>(fecha), collapse <span class="tok-operador">=</span> <span class="tok-cadena">" — "</span>),
+    .by <span class="tok-operador">=</span> archivo_origen
+  )</code></pre>
+
+<h3>8. Completar grilla con complete()</h3>
+
+<p>Cuando necesitas asegurar que todas las combinaciones existen (no solo las observadas), <code>complete()</code> llena los huecos.</p>
+
+<pre><code class="r"><span class="tok-comentario"># Si tienes asistencia diaria y faltan días para algunas escuelas:</span>
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">complete</span>(rbd, fecha, fill <span class="tok-operador">=</span> <span class="tok-funcion">list</span>(asistio <span class="tok-operador">=</span> <span class="tok-palabra">NA</span>))
+
+<span class="tok-comentario"># Ahora tienes el panel completo rbd × fecha, con NA donde no había dato.</span>
+<span class="tok-comentario"># Útil antes de modelos longitudinales que esperan panel balanceado.</span></code></pre>
+
+<h2>Ejercicios resueltos</h2>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 1</h4>
+  <p>Tienes un tibble en formato ancho con columnas <code>p2018, p2019, p2020, p2021</code> (matrícula por año). Reformatéalo a largo con columnas <code>anio</code> y <code>matricula</code>.</p>
+  <details><summary></summary>
+    <pre><code class="r">datos <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">pivot_longer</span>(
+    cols <span class="tok-operador">=</span> <span class="tok-funcion">starts_with</span>(<span class="tok-cadena">"p"</span>),
+    names_to <span class="tok-operador">=</span> <span class="tok-cadena">"anio"</span>,
+    names_prefix <span class="tok-operador">=</span> <span class="tok-cadena">"p"</span>,
+    names_transform <span class="tok-operador">=</span> <span class="tok-funcion">list</span>(anio <span class="tok-operador">=</span> as.integer),
+    values_to <span class="tok-operador">=</span> <span class="tok-cadena">"matricula"</span>
+  )</code></pre>
+    <p><code>names_prefix</code> elimina el "p" de cada nombre. <code>names_transform</code> convierte el resto a integer en un solo paso. Sin esto, <code>anio</code> quedaría como character.</p>
+  </details>
+</div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 2</h4>
+  <p>Limpia el nombre de columna <code>"% de Asistencia (2023-2024)"</code> usando stringr.</p>
+  <details><summary></summary>
+    <pre><code class="r">col <span class="tok-operador">&lt;-</span> <span class="tok-cadena">"% de Asistencia (2023-2024)"</span>
+
+col <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">str_to_lower</span>() <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">str_replace_all</span>(<span class="tok-cadena">"%"</span>, <span class="tok-cadena">"pct"</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">str_replace_all</span>(<span class="tok-cadena">"[()-]"</span>, <span class="tok-cadena">"_"</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">str_replace_all</span>(<span class="tok-cadena">"\\s+"</span>, <span class="tok-cadena">"_"</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">str_replace_all</span>(<span class="tok-cadena">"_+"</span>, <span class="tok-cadena">"_"</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">str_remove</span>(<span class="tok-cadena">"_$"</span>)
+<span class="tok-comentario"># "pct_de_asistencia_2023_2024"</span>
+
+<span class="tok-comentario"># Lo idiomático sigue siendo janitor:</span>
+<span class="tok-funcion">tibble</span>(<span class="tok-palabra">`% de Asistencia (2023-2024)`</span> <span class="tok-operador">=</span> <span class="tok-numero">1</span>) <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">clean_names</span>() <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">names</span>()
+<span class="tok-comentario"># "percent_de_asistencia_2023_2024"</span></code></pre>
+    <p>El ejercicio sirve para aprender stringr; en producción usa janitor.</p>
+  </details>
+</div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 3</h4>
+  <p>Tienes asistencia mensual por escuela en formato largo (rbd, mes, tasa). Pivota a ancho para mostrar como tabla con escuelas en filas y meses en columnas.</p>
+  <details><summary></summary>
+    <pre><code class="r">asistencia_mensual <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">pivot_wider</span>(
+    id_cols <span class="tok-operador">=</span> rbd,
+    names_from <span class="tok-operador">=</span> mes,
+    values_from <span class="tok-operador">=</span> tasa,
+    names_prefix <span class="tok-operador">=</span> <span class="tok-cadena">"mes_"</span>
+  )
+<span class="tok-comentario"># rbd    mes_3   mes_4   mes_5  ...</span>
+<span class="tok-comentario"># 1234   0.92    0.88    0.85</span>
+<span class="tok-comentario"># 5678   0.78    0.81    0.79</span></code></pre>
+    <p>El <code>names_prefix</code> asegura que los nombres de columna sean válidos en R (no pueden empezar por número). Sin él, tendrías columnas llamadas <code>3</code>, <code>4</code>, etc., que requieren backticks para usar: <code>df$\`3\`</code>.</p>
+  </details>
+</div>
+
+<h2>Ejercicios propuestos</h2>
+
+<ol>
+  <li>Toma un archivo Excel real con asistencia mensual de varias escuelas (puedes inventar uno con 5 escuelas × 10 meses). Construye un pipeline que: lea el archivo, limpie nombres, parsee fechas, pivotee a largo, valide que no hay tasas fuera de [0, 1] y reporte cuántas escuelas tienen meses faltantes.</li>
+  <li>Crea una función <code>limpiar_excel_asistencia(ruta)</code> que envuelva los pasos del pipeline anterior. Útil para reusar en otros meses.</li>
+  <li>Escribe regex para extraer: el RBD numérico de un string tipo <code>"RBD 1234 - Escuela ABC"</code>, y el año desde un nombre de archivo <code>"asistencia_2024_03.xlsx"</code>.</li>
+  <li>Investiga la diferencia entre <code>complete()</code> y <code>fill()</code> en tidyr. Construye un ejemplo donde uses ambas para llenar la grilla de rbd × mes y luego propagar valores hacia adelante.</li>
+  <li>Convierte el vector de comunas <code>c("Viña del Mar", "Vina", "viña", "VIÑA", "Viña Del Mar")</code> en un factor consistente con un solo nivel "Viña del Mar". Usa stringr + forcats.</li>
+  <li>Genera un panel balanceado rbd × fecha para asistencia diaria de marzo a diciembre 2024 (días hábiles solamente). Pista: <code>seq.Date()</code> + <code>complete()</code> + filtrar fines de semana.</li>
+</ol>
+
+<h2>Cierre</h2>
+
+<p>Las herramientas de este módulo aparecen mezcladas en cada script real. Un pipeline típico de limpieza encadena 4-6 de estas funciones sin pausa: read_excel → clean_names → mutate(parse fechas) → pivot_longer → str_replace en nombres → forcats reordenar. Cuando el flujo se vuelve automático, la limpieza deja de consumir el 80% del tiempo y pasa a ocupar lo que debe: la base sobre la que construyes el análisis.</p>
+
+<nav class="nav-modulo">
+  <a href="06-dplyr-core.html" class="anterior">
+    <span class="etiqueta">Anterior</span>
+    Módulo 6 · dplyr en profundidad
+  </a>
+  <a href="08-estructura-proyectos.html" class="siguiente">
+    <span class="etiqueta">Siguiente</span>
+    Módulo 8 · Estructura de proyectos
+  </a>
+</nav>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Módulo 14 · Tablas: flextable y gt — Curso de R y Positron</title>
+<link rel="stylesheet" href="../assets/estilos.css">
+</head>
+<body>
+<main class="contenedor">
+
+<a href="../index.html" class="volver">Volver al índice</a>
+
+<div class="modulo-meta">
+  Módulo 14 <span class="tipo">Fundamental</span>
+</div>
+<h1>Tablas: flextable y gt</h1>
+
+<div class="ficha">
+  <dl>
+    <dt>Objetivo</dt><dd>Producir tablas listas para Word (flextable) y HTML (gt) con formato condicional, merges y estilos consistentes.</dd>
+    <dt>Duración</dt><dd>5 h</dd>
+    <dt>Prerrequisitos</dt><dd>Módulo 6.</dd>
+    <dt>Criterio de dominio</dt><dd>Generar una tabla con bordes condicionales, coloreo de tramos y unión de celdas, lista para insertar en Word.</dd>
+    <dt>Anclaje real</dt><dd>Tablas re1–re11 de la minuta de asistencia.</dd>
+  </dl>
+</div>
+
+<h2>Introducción</h2>
+
+<p>Las tablas son el otro pilar de tus entregables, junto con los gráficos. <code>flextable</code> es el estándar para Word (.docx) y <code>gt</code> el equivalente para HTML/PDF. Ambos comparten una gramática parecida: parten de un data.frame, aplican capas de formato y producen un objeto renderizable.</p>
+
+<p>Este módulo se enfoca en flextable porque es lo que tu pipeline ya usa, pero introduce gt para entregables web. La meta operativa: que cuando audites una de tus 32 flextables actuales puedas explicar línea por línea qué hace, y puedas diseñar nuevas tablas siguiendo el mismo patrón sin copiar de otras.</p>
+
+<h2>Contenido</h2>
+
+<h3>1. flextable: anatomía</h3>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(flextable)
+
+ft <span class="tok-operador">&lt;-</span> <span class="tok-funcion">flextable</span>(escuelas) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">set_header_labels</span>(
+    rbd <span class="tok-operador">=</span> <span class="tok-cadena">"RBD"</span>,
+    nombre <span class="tok-operador">=</span> <span class="tok-cadena">"Escuela"</span>,
+    matricula <span class="tok-operador">=</span> <span class="tok-cadena">"Matrícula"</span>,
+    tasa <span class="tok-operador">=</span> <span class="tok-cadena">"Tasa"</span>
+  ) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">align</span>(align <span class="tok-operador">=</span> <span class="tok-cadena">"center"</span>, part <span class="tok-operador">=</span> <span class="tok-cadena">"all"</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">align</span>(j <span class="tok-operador">=</span> <span class="tok-cadena">"nombre"</span>, align <span class="tok-operador">=</span> <span class="tok-cadena">"left"</span>, part <span class="tok-operador">=</span> <span class="tok-cadena">"all"</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">bold</span>(part <span class="tok-operador">=</span> <span class="tok-cadena">"header"</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">autofit</span>()</code></pre>
+
+<p>El patrón es siempre: <code>flextable(df)</code> crea el objeto, luego encadenas funciones que modifican propiedades. <code>part</code> indica dónde aplicar (<code>"header"</code>, <code>"body"</code>, <code>"footer"</code>, <code>"all"</code>). <code>j</code> indica columnas (por nombre o posición). <code>i</code> indica filas.</p>
+
+<h3>2. Estilo base SLEP</h3>
+
+<p>Encapsular el estilo institucional en una función reutilizable es lo que ya estás haciendo con <code>tabla_slep()</code>:</p>
+
+<pre><code class="r">tabla_slep <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(df, ...) {
+  ft <span class="tok-operador">&lt;-</span> <span class="tok-funcion">flextable</span>(df) <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">border_remove</span>() <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">hline_top</span>(border <span class="tok-operador">=</span> officer<span class="tok-operador">::</span><span class="tok-funcion">fp_border</span>(width <span class="tok-operador">=</span> <span class="tok-numero">1.5</span>), part <span class="tok-operador">=</span> <span class="tok-cadena">"header"</span>) <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">hline_bottom</span>(border <span class="tok-operador">=</span> officer<span class="tok-operador">::</span><span class="tok-funcion">fp_border</span>(width <span class="tok-operador">=</span> <span class="tok-numero">1.5</span>), part <span class="tok-operador">=</span> <span class="tok-cadena">"header"</span>) <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">hline_bottom</span>(border <span class="tok-operador">=</span> officer<span class="tok-operador">::</span><span class="tok-funcion">fp_border</span>(width <span class="tok-operador">=</span> <span class="tok-numero">1.5</span>), part <span class="tok-operador">=</span> <span class="tok-cadena">"body"</span>) <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">bold</span>(part <span class="tok-operador">=</span> <span class="tok-cadena">"header"</span>) <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">align</span>(align <span class="tok-operador">=</span> <span class="tok-cadena">"center"</span>, part <span class="tok-operador">=</span> <span class="tok-cadena">"all"</span>) <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">fontsize</span>(size <span class="tok-operador">=</span> <span class="tok-numero">9</span>, part <span class="tok-operador">=</span> <span class="tok-cadena">"all"</span>) <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">font</span>(fontname <span class="tok-operador">=</span> <span class="tok-cadena">"Calibri"</span>, part <span class="tok-operador">=</span> <span class="tok-cadena">"all"</span>) <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">padding</span>(padding <span class="tok-operador">=</span> <span class="tok-numero">4</span>, part <span class="tok-operador">=</span> <span class="tok-cadena">"all"</span>) <span class="tok-pipe">|&gt;</span>
+    <span class="tok-funcion">height_all</span>(height <span class="tok-operador">=</span> <span class="tok-numero">0.4</span>)
+
+  ft
+}</code></pre>
+
+<div class="aviso"><strong>Reglas de tu pipeline actual</strong>
+Las convenciones que ya estableciste y conviene respetar:
+<ul>
+<li><code>tabla_slep()</code> es la <strong>única</strong> función que toca bordes horizontales.</li>
+<li><code>colorear_tramos()</code> nunca toca bordes (separación de responsabilidades).</li>
+<li><code>height_all()</code> solo aparece dentro de <code>tabla_slep()</code>, no en funciones auxiliares.</li>
+<li>Sección 4 de la minuta usa <code>col_v</code> como acento.</li>
+</ul>
+Romper estas reglas crea bugs de estilo difíciles de rastrear porque el último que se aplica gana.
+</div>
+
+<h3>3. Formato condicional</h3>
+
+<pre><code class="r"><span class="tok-comentario"># Colorear celdas según valor</span>
+ft <span class="tok-operador">&lt;-</span> <span class="tok-funcion">flextable</span>(df) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">bg</span>(i <span class="tok-operador">=</span> <span class="tok-operador">~</span> tasa <span class="tok-operador">&lt;</span> <span class="tok-numero">0.85</span>, j <span class="tok-operador">=</span> <span class="tok-cadena">"tasa"</span>, bg <span class="tok-operador">=</span> <span class="tok-cadena">"#FFE4E1"</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">bg</span>(i <span class="tok-operador">=</span> <span class="tok-operador">~</span> tasa <span class="tok-operador">&gt;=</span> <span class="tok-numero">0.95</span>, j <span class="tok-operador">=</span> <span class="tok-cadena">"tasa"</span>, bg <span class="tok-operador">=</span> <span class="tok-cadena">"#E1F5DC"</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">bold</span>(i <span class="tok-operador">=</span> <span class="tok-operador">~</span> tasa <span class="tok-operador">&lt;</span> <span class="tok-numero">0.85</span>, j <span class="tok-operador">=</span> <span class="tok-cadena">"tasa"</span>)
+
+<span class="tok-comentario"># Función reutilizable para tramos</span>
+colorear_tramos <span class="tok-operador">&lt;-</span> <span class="tok-palabra">function</span>(ft, columna, cortes, colores) {
+  <span class="tok-palabra">for</span> (i <span class="tok-palabra">in</span> <span class="tok-funcion">seq_along</span>(cortes)) {
+    <span class="tok-palabra">if</span> (i <span class="tok-operador">==</span> <span class="tok-numero">1</span>) {
+      ft <span class="tok-operador">&lt;-</span> <span class="tok-funcion">bg</span>(ft, i <span class="tok-operador">=</span> <span class="tok-funcion">as.formula</span>(<span class="tok-funcion">paste</span>(columna, <span class="tok-cadena">"&lt;"</span>, cortes[<span class="tok-numero">1</span>])),
+               j <span class="tok-operador">=</span> columna, bg <span class="tok-operador">=</span> colores[<span class="tok-numero">1</span>])
+    } <span class="tok-palabra">else</span> {
+      ft <span class="tok-operador">&lt;-</span> <span class="tok-funcion">bg</span>(ft,
+        i <span class="tok-operador">=</span> <span class="tok-funcion">as.formula</span>(<span class="tok-funcion">paste</span>(columna, <span class="tok-cadena">"&gt;="</span>, cortes[i<span class="tok-operador">-</span><span class="tok-numero">1</span>], <span class="tok-cadena">"&amp;"</span>,
+                             columna, <span class="tok-cadena">"&lt;"</span>, cortes[i])),
+        j <span class="tok-operador">=</span> columna, bg <span class="tok-operador">=</span> colores[i])
+    }
+  }
+  ft <span class="tok-operador">&lt;-</span> <span class="tok-funcion">bg</span>(ft,
+    i <span class="tok-operador">=</span> <span class="tok-funcion">as.formula</span>(<span class="tok-funcion">paste</span>(columna, <span class="tok-cadena">"&gt;="</span>, cortes[<span class="tok-funcion">length</span>(cortes)])),
+    j <span class="tok-operador">=</span> columna, bg <span class="tok-operador">=</span> colores[<span class="tok-funcion">length</span>(colores) <span class="tok-operador">+</span> <span class="tok-numero">1</span>])
+  ft
+}</code></pre>
+
+<h3>4. Merges y agrupación visual</h3>
+
+<pre><code class="r"><span class="tok-comentario"># Combinar celdas verticalmente si tienen el mismo valor</span>
+ft <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">merge_v</span>(j <span class="tok-operador">=</span> <span class="tok-cadena">"comuna"</span>)
+
+<span class="tok-comentario"># Merge horizontal (celdas consecutivas con mismo valor en una fila)</span>
+ft <span class="tok-pipe">|&gt;</span> <span class="tok-funcion">merge_h</span>(part <span class="tok-operador">=</span> <span class="tok-cadena">"header"</span>)
+
+<span class="tok-comentario"># Header de dos niveles</span>
+ft <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">add_header_row</span>(
+    values <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">""</span>, <span class="tok-cadena">"Identificación"</span>, <span class="tok-cadena">"Métricas 2024"</span>),
+    colwidths <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">1</span>, <span class="tok-numero">2</span>, <span class="tok-numero">3</span>)
+  ) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">align</span>(align <span class="tok-operador">=</span> <span class="tok-cadena">"center"</span>, part <span class="tok-operador">=</span> <span class="tok-cadena">"header"</span>)</code></pre>
+
+<h3>5. Formatear números</h3>
+
+<pre><code class="r">ft <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">colformat_double</span>(j <span class="tok-operador">=</span> <span class="tok-cadena">"tasa"</span>, digits <span class="tok-operador">=</span> <span class="tok-numero">1</span>, suffix <span class="tok-operador">=</span> <span class="tok-cadena">"%"</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">colformat_int</span>(j <span class="tok-operador">=</span> <span class="tok-cadena">"matricula"</span>, big.mark <span class="tok-operador">=</span> <span class="tok-cadena">"."</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">colformat_date</span>(j <span class="tok-operador">=</span> <span class="tok-cadena">"fecha"</span>, fmt_date <span class="tok-operador">=</span> <span class="tok-cadena">"%d/%m/%Y"</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">colformat_double</span>(j <span class="tok-operador">=</span> <span class="tok-cadena">"promedio"</span>, digits <span class="tok-operador">=</span> <span class="tok-numero">2</span>, decimal.mark <span class="tok-operador">=</span> <span class="tok-cadena">","</span>)</code></pre>
+
+<p>Para Chile/Latinoamérica: <code>big.mark = "."</code>, <code>decimal.mark = ","</code>.</p>
+
+<h3>6. Insertar en Quarto</h3>
+
+<p>Dentro de un chunk <code>.qmd</code>:</p>
+
+<pre><code class="r"><span class="tok-comentario">#| label: tbl-asistencia</span>
+<span class="tok-comentario">#| tbl-cap: "Tasa de asistencia por escuela, 2024"</span>
+
+<span class="tok-funcion">tabla_slep</span>(asistencia_resumen) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">colformat_double</span>(j <span class="tok-operador">=</span> <span class="tok-cadena">"tasa"</span>, digits <span class="tok-operador">=</span> <span class="tok-numero">1</span>, suffix <span class="tok-operador">=</span> <span class="tok-cadena">"%"</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">colorear_tramos</span>(<span class="tok-cadena">"tasa"</span>, cortes <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">70</span>, <span class="tok-numero">85</span>, <span class="tok-numero">95</span>),
+                  colores <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"#e8b4b4"</span>, <span class="tok-cadena">"#fef1c0"</span>, <span class="tok-cadena">"#A8C28A"</span>, <span class="tok-cadena">"#0062A0"</span>))</code></pre>
+
+<p>flextable detecta automáticamente el formato de output (HTML o Word) y se ajusta. No necesitas dos versiones de tu código.</p>
+
+<h3>7. gt para HTML</h3>
+
+<p>Cuando el destino es HTML (dashboards, sitios), <code>gt</code> ofrece más control visual con menos esfuerzo:</p>
+
+<pre><code class="r"><span class="tok-funcion">library</span>(gt)
+
+asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">gt</span>() <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">tab_header</span>(
+    title <span class="tok-operador">=</span> <span class="tok-cadena">"Tasa de asistencia 2024"</span>,
+    subtitle <span class="tok-operador">=</span> <span class="tok-cadena">"73 escuelas SLEP Costa Central"</span>
+  ) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">fmt_percent</span>(columns <span class="tok-operador">=</span> tasa, decimals <span class="tok-operador">=</span> <span class="tok-numero">1</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">fmt_integer</span>(columns <span class="tok-operador">=</span> matricula, sep_mark <span class="tok-operador">=</span> <span class="tok-cadena">"."</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">data_color</span>(columns <span class="tok-operador">=</span> tasa,
+             palette <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"#e8b4b4"</span>, <span class="tok-cadena">"#fef1c0"</span>, <span class="tok-cadena">"#0062A0"</span>)) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">cols_label</span>(rbd <span class="tok-operador">=</span> <span class="tok-cadena">"RBD"</span>, tasa <span class="tok-operador">=</span> <span class="tok-cadena">"Tasa"</span>, matricula <span class="tok-operador">=</span> <span class="tok-cadena">"Matrícula"</span>)</code></pre>
+
+<h3>8. Tablas resumen con summarise</h3>
+
+<p>El patrón habitual: dplyr genera el data.frame, flextable lo presenta.</p>
+
+<pre><code class="r">tabla_re3 <span class="tok-operador">&lt;-</span> asistencia <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">filter</span>(anio <span class="tok-operador">==</span> <span class="tok-numero">2024</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">mutate</span>(asistio <span class="tok-operador">=</span> <span class="tok-funcion">as.integer</span>(estado <span class="tok-operador">==</span> <span class="tok-cadena">"P"</span>)) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(
+    n <span class="tok-operador">=</span> <span class="tok-funcion">n_distinct</span>(rbd),
+    tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(asistio, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+    .by <span class="tok-operador">=</span> comuna
+  ) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">tabla_slep</span>() <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">colformat_double</span>(j <span class="tok-operador">=</span> <span class="tok-cadena">"tasa"</span>, digits <span class="tok-operador">=</span> <span class="tok-numero">1</span>, suffix <span class="tok-operador">=</span> <span class="tok-cadena">"%"</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">colformat_int</span>(j <span class="tok-operador">=</span> <span class="tok-cadena">"n"</span>)</code></pre>
+
+<h2>Ejercicios resueltos</h2>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 1</h4>
+  <p>Construye una tabla resumen con: comuna, n escuelas, tasa promedio, formato porcentual y coloreo según umbrales (rojo &lt;70%, amarillo 70-85%, verde &gt;85%).</p>
+  <details><summary></summary>
+    <pre><code class="r">tabla <span class="tok-operador">&lt;-</span> escuelas <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">summarise</span>(
+    n_escuelas <span class="tok-operador">=</span> <span class="tok-funcion">n</span>(),
+    tasa <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(tasa, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>),
+    .by <span class="tok-operador">=</span> comuna
+  ) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">tabla_slep</span>() <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">colformat_double</span>(j <span class="tok-operador">=</span> <span class="tok-cadena">"tasa"</span>, digits <span class="tok-operador">=</span> <span class="tok-numero">1</span>, suffix <span class="tok-operador">=</span> <span class="tok-cadena">"%"</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">bg</span>(i <span class="tok-operador">=</span> <span class="tok-operador">~</span> tasa <span class="tok-operador">*</span> <span class="tok-numero">100</span> <span class="tok-operador">&lt;</span> <span class="tok-numero">70</span>,                    j <span class="tok-operador">=</span> <span class="tok-cadena">"tasa"</span>, bg <span class="tok-operador">=</span> <span class="tok-cadena">"#e8b4b4"</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">bg</span>(i <span class="tok-operador">=</span> <span class="tok-operador">~</span> tasa <span class="tok-operador">*</span> <span class="tok-numero">100</span> <span class="tok-operador">&gt;=</span> <span class="tok-numero">70</span> <span class="tok-operador">&amp;</span> tasa <span class="tok-operador">*</span> <span class="tok-numero">100</span> <span class="tok-operador">&lt;</span> <span class="tok-numero">85</span>, j <span class="tok-operador">=</span> <span class="tok-cadena">"tasa"</span>, bg <span class="tok-operador">=</span> <span class="tok-cadena">"#fef1c0"</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">bg</span>(i <span class="tok-operador">=</span> <span class="tok-operador">~</span> tasa <span class="tok-operador">*</span> <span class="tok-numero">100</span> <span class="tok-operador">&gt;=</span> <span class="tok-numero">85</span>,                   j <span class="tok-operador">=</span> <span class="tok-cadena">"tasa"</span>, bg <span class="tok-operador">=</span> <span class="tok-cadena">"#A8C28A"</span>)</code></pre>
+    <p>Importante: las fórmulas en <code>i</code> evalúan sobre el data.frame original. Si la columna tasa está en proporción (0–1), compara con 0.85; si está en porcentaje (0–100), con 85. Verifica el rango antes con <code>summary(df$tasa)</code>.</p>
+  </details>
+</div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 2</h4>
+  <p>Tabla con header de dos niveles: identificación a la izquierda, métricas 2023 y 2024 al centro y derecha.</p>
+  <details><summary></summary>
+    <pre><code class="r">tabla <span class="tok-operador">&lt;-</span> escuelas_comparativo <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">flextable</span>() <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">set_header_labels</span>(
+    rbd <span class="tok-operador">=</span> <span class="tok-cadena">"RBD"</span>, nombre <span class="tok-operador">=</span> <span class="tok-cadena">"Escuela"</span>,
+    tasa_2023 <span class="tok-operador">=</span> <span class="tok-cadena">"Tasa"</span>, n_2023 <span class="tok-operador">=</span> <span class="tok-cadena">"N"</span>,
+    tasa_2024 <span class="tok-operador">=</span> <span class="tok-cadena">"Tasa"</span>, n_2024 <span class="tok-operador">=</span> <span class="tok-cadena">"N"</span>
+  ) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">add_header_row</span>(
+    values <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"Identificación"</span>, <span class="tok-cadena">"2023"</span>, <span class="tok-cadena">"2024"</span>),
+    colwidths <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">2</span>, <span class="tok-numero">2</span>, <span class="tok-numero">2</span>)
+  ) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">align</span>(align <span class="tok-operador">=</span> <span class="tok-cadena">"center"</span>, part <span class="tok-operador">=</span> <span class="tok-cadena">"header"</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">bold</span>(part <span class="tok-operador">=</span> <span class="tok-cadena">"header"</span>) <span class="tok-pipe">|&gt;</span>
+  <span class="tok-funcion">hline_bottom</span>(border <span class="tok-operador">=</span> officer<span class="tok-operador">::</span><span class="tok-funcion">fp_border</span>(width <span class="tok-operador">=</span> <span class="tok-numero">1.5</span>), part <span class="tok-operador">=</span> <span class="tok-cadena">"header"</span>)</code></pre>
+  </details>
+</div>
+
+<h2>Ejercicios propuestos</h2>
+
+<ol>
+  <li>Audita <code>tabla_slep()</code> y <code>colorear_tramos()</code> de tu pipeline real. Verifica que cumplen las reglas del aviso: bordes solo en tabla_slep, sin height_all fuera, sin solapamiento de responsabilidades.</li>
+  <li>Implementa una versión gt de tu <code>tabla_slep()</code> para entregables HTML.</li>
+  <li>Diseña una tabla con merge_v sobre comuna (escuelas agrupadas visualmente por comuna).</li>
+  <li>Investiga <code>flextable::compose()</code> y <code>as_chunk()</code> para insertar valores con formato mixto en una misma celda (ej. número en negrita + texto pequeño).</li>
+  <li>Investiga <code>gt::gtsave()</code> y exporta una tabla a PNG. Compárala visualmente con la versión flextable.</li>
+  <li>Toma una tabla compleja de tu minuta y reescribe su generación encapsulando el patrón en una función parametrizada.</li>
+</ol>
+
+<h2>Cierre</h2>
+
+<p>Una tabla bien construida con flextable tiene dos partes: el data.frame que la alimenta (dplyr) y las capas de formato (flextable). Cuando esas dos partes están limpiamente separadas, modificar una tabla deja de ser un acto de fe. El siguiente módulo une todo: Quarto como contenedor de gráficos y tablas en documentos parametrizados.</p>
+
+<nav class="nav-modulo">
+  <a href="13-ggplot2-avanzado.html" class="anterior">
+    <span class="etiqueta">Anterior</span>
+    Módulo 13 · ggplot2 avanzado
+  </a>
+  <a href="15-quarto-end-to-end.html" class="siguiente">
+    <span class="etiqueta">Siguiente</span>
+    Módulo 15 · Quarto end-to-end
+  </a>
+</nav>
+
+</main>
+</body>
+</html>

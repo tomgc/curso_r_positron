@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Módulo 3 · Subsetting en R base — Curso de R y Positron</title>
+<link rel="stylesheet" href="../assets/estilos.css">
+</head>
+<body>
+<main class="contenedor">
+
+<a href="../index.html" class="volver">Volver al índice</a>
+
+<div class="modulo-meta">
+  Módulo 3 <span class="tipo">Fundamental</span>
+</div>
+<h1>Subsetting en R base</h1>
+
+<div class="ficha">
+  <dl>
+    <dt>Objetivo</dt><dd>Extraer y reemplazar datos con operadores base sin depender de tidyverse.</dd>
+    <dt>Duración</dt><dd>4 h</dd>
+    <dt>Prerrequisitos</dt><dd>Módulo 2.</dd>
+    <dt>Criterio de dominio</dt><dd>Replicar 5 operaciones de dplyr usando exclusivamente subsetting base.</dd>
+    <dt>Anclaje real</dt><dd>Auditar funciones que mezclan base R y tidyverse.</dd>
+  </dl>
+</div>
+
+<h2>Introducción</h2>
+
+<p>Tidyverse es expresivo pero opaco si no entiendes qué hace por debajo. Este módulo te enseña los tres operadores de subsetting de R base: <code>[</code>, <code>[[</code> y <code>$</code>. Son la lengua franca del lenguaje. Toda función de tidyverse que abras descomponer en su definición termina usando estos operadores.</p>
+
+<p>Tu pregunta de calibración 2 era exactamente este módulo. La respuesta corta: <strong>las cuatro formas no son equivalentes</strong>, y la diferencia importa cuando programas funciones reutilizables o auditas código existente. Al final del módulo podrás explicarlo con precisión.</p>
+
+<h2>Contenido</h2>
+
+<h3>1. El operador <code>[</code>: extrae preservando estructura</h3>
+
+<p><code>[</code> aplicado a un vector devuelve un vector. Aplicado a un data.frame, devuelve un data.frame. <strong>Preserva el tipo del contenedor.</strong></p>
+
+<pre><code class="r">v <span class="tok-operador">&lt;-</span> <span class="tok-funcion">c</span>(<span class="tok-numero">10</span>, <span class="tok-numero">20</span>, <span class="tok-numero">30</span>, <span class="tok-numero">40</span>, <span class="tok-numero">50</span>)
+
+v[<span class="tok-numero">1</span>]              <span class="tok-comentario"># 10 — vector de largo 1</span>
+v[<span class="tok-funcion">c</span>(<span class="tok-numero">1</span>, <span class="tok-numero">3</span>)]        <span class="tok-comentario"># 10 30</span>
+v[<span class="tok-operador">-</span><span class="tok-numero">1</span>]             <span class="tok-comentario"># quita la primera: 20 30 40 50</span>
+v[v <span class="tok-operador">&gt;</span> <span class="tok-numero">20</span>]         <span class="tok-comentario"># subsetting lógico: 30 40 50</span>
+v[<span class="tok-funcion">c</span>(<span class="tok-palabra">TRUE</span>, <span class="tok-palabra">FALSE</span>, <span class="tok-palabra">TRUE</span>, <span class="tok-palabra">FALSE</span>, <span class="tok-palabra">TRUE</span>)]  <span class="tok-comentario"># 10 30 50</span></code></pre>
+
+<p>En data.frame, <code>[</code> acepta dos índices separados por coma: fila y columna. Si omites uno (pero conservas la coma), R toma "todos".</p>
+
+<pre><code class="r">df <span class="tok-operador">&lt;-</span> <span class="tok-funcion">data.frame</span>(
+  rbd <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">1</span>, <span class="tok-numero">2</span>, <span class="tok-numero">3</span>),
+  nombre <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"A"</span>, <span class="tok-cadena">"B"</span>, <span class="tok-cadena">"C"</span>),
+  matricula <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">100</span>, <span class="tok-numero">200</span>, <span class="tok-numero">150</span>)
+)
+
+df[<span class="tok-numero">1</span>, ]               <span class="tok-comentario"># primera fila, todas las columnas (un data.frame)</span>
+df[, <span class="tok-cadena">"nombre"</span>]        <span class="tok-comentario"># todas las filas, columna nombre (un VECTOR)</span>
+df[, <span class="tok-cadena">"nombre"</span>, drop <span class="tok-operador">=</span> <span class="tok-palabra">FALSE</span>]  <span class="tok-comentario"># ahora sí, un data.frame con una columna</span>
+df[df$matricula <span class="tok-operador">&gt;</span> <span class="tok-numero">120</span>, ]      <span class="tok-comentario"># filas que cumplen la condición</span></code></pre>
+
+<div class="aviso"><strong>La trampa del drop</strong>
+Cuando <code>data.frame[, "col"]</code> devuelve una sola columna, R "simplifica" a vector. Esto rompe código que espera un data.frame. Los tibbles del tidyverse <strong>nunca</strong> hacen este drop silencioso: <code>tb[, "col"]</code> siempre devuelve un tibble. Es una de las razones para preferir tibbles.
+</div>
+
+<h3>2. El operador <code>[[</code>: extrae UN elemento, sin la envoltura</h3>
+
+<p><code>[[</code> extrae un solo elemento y descarta la estructura contenedora. En listas y data.frames, te devuelve directamente el contenido.</p>
+
+<pre><code class="r">lista <span class="tok-operador">&lt;-</span> <span class="tok-funcion">list</span>(a <span class="tok-operador">=</span> <span class="tok-numero">1</span>:<span class="tok-numero">3</span>, b <span class="tok-operador">=</span> <span class="tok-cadena">"hola"</span>, c <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+
+lista[<span class="tok-cadena">"a"</span>]            <span class="tok-comentario"># una LISTA con un elemento (largo 1)</span>
+lista[[<span class="tok-cadena">"a"</span>]]          <span class="tok-comentario"># el vector 1:3 directamente</span>
+lista$a               <span class="tok-comentario"># idéntico a lista[["a"]]</span>
+
+<span class="tok-comentario"># Diferencia que muerde:</span>
+<span class="tok-funcion">class</span>(lista[<span class="tok-cadena">"a"</span>])     <span class="tok-comentario"># "list"</span>
+<span class="tok-funcion">class</span>(lista[[<span class="tok-cadena">"a"</span>]])   <span class="tok-comentario"># "integer"</span></code></pre>
+
+<div class="dato-clave"><strong>Regla mnemotécnica</strong>
+Piensa en un tren con vagones. <code>[ ]</code> te da uno o más vagones <strong>todavía sobre rieles</strong>. <code>[[ ]]</code> abre la puerta de un vagón y te da lo que hay dentro.
+</div>
+
+<h3>3. El operador <code>$</code>: atajo cómodo y riesgoso</h3>
+
+<p><code>$</code> es esencialmente <code>[[</code> con sintaxis amigable, pero solo para nombres literales. No funciona con variables.</p>
+
+<pre><code class="r">df$matricula          <span class="tok-comentario"># OK — equivale a df[["matricula"]]</span>
+
+col <span class="tok-operador">&lt;-</span> <span class="tok-cadena">"matricula"</span>
+df$col                <span class="tok-comentario"># NULL — busca literalmente una columna llamada "col"</span>
+df[[col]]             <span class="tok-comentario"># OK — usa el contenido de la variable</span></code></pre>
+
+<div class="aviso"><strong>Coincidencia parcial</strong>
+<code>$</code> en data.frames clásicos hace coincidencia parcial: <code>df$mat</code> devuelve <code>df$matricula</code> si no hay ambigüedad. Esto es una fuente silenciosa de bugs. Los tibbles <strong>desactivan</strong> esta coincidencia parcial y devuelven NULL con advertencia. Otra razón para usar tibbles.
+</div>
+
+<h3>4. Volviendo a tu pregunta de calibración</h3>
+
+<p>Ahora puedes responderla. Sean <code>df</code> un data.frame y <code>tb</code> un tibble, ambos con columna <code>matricula</code>:</p>
+
+<table>
+<thead><tr><th>Expresión</th><th>En data.frame</th><th>En tibble</th></tr></thead>
+<tbody>
+<tr><td><code>df$matricula</code></td><td>Vector (numérico)</td><td>Vector (numérico)</td></tr>
+<tr><td><code>df[["matricula"]]</code></td><td>Vector</td><td>Vector</td></tr>
+<tr><td><code>df[, "matricula"]</code></td><td><strong>Vector (drop silencioso)</strong></td><td>Tibble de 1 columna</td></tr>
+<tr><td><code>df |&gt; pull(matricula)</code></td><td>Vector</td><td>Vector</td></tr>
+</tbody>
+</table>
+
+<p><strong>Cuándo importa la diferencia:</strong> cuando programas una función que recibe un data.frame y debe devolver siempre un data.frame. Si usas <code>[ , "col"]</code> sobre un data.frame clásico, a veces obtienes vector, a veces data.frame, dependiendo de si tienes una o varias columnas. <code>pull()</code> y <code>[[</code> son explícitos: siempre devuelven vector.</p>
+
+<h3>5. Subsetting lógico, posicional y por nombre</h3>
+
+<p>Las tres formas de indicar qué quieres extraer:</p>
+
+<pre><code class="r">v <span class="tok-operador">&lt;-</span> <span class="tok-funcion">c</span>(rbd_01 <span class="tok-operador">=</span> <span class="tok-numero">10</span>, rbd_02 <span class="tok-operador">=</span> <span class="tok-numero">20</span>, rbd_03 <span class="tok-operador">=</span> <span class="tok-numero">30</span>, rbd_04 <span class="tok-operador">=</span> <span class="tok-numero">40</span>)
+
+<span class="tok-comentario"># Posicional</span>
+v[<span class="tok-numero">2</span>]                       <span class="tok-comentario"># 20 (con nombre rbd_02)</span>
+v[<span class="tok-funcion">c</span>(<span class="tok-numero">1</span>, <span class="tok-numero">3</span>)]                 <span class="tok-comentario"># 10 30</span>
+
+<span class="tok-comentario"># Por nombre (string entre comillas)</span>
+v[<span class="tok-cadena">"rbd_02"</span>]                <span class="tok-comentario"># 20</span>
+v[<span class="tok-funcion">c</span>(<span class="tok-cadena">"rbd_01"</span>, <span class="tok-cadena">"rbd_03"</span>)]   <span class="tok-comentario"># 10 30</span>
+
+<span class="tok-comentario"># Lógico (vector de TRUE/FALSE del mismo largo)</span>
+v[<span class="tok-funcion">c</span>(<span class="tok-palabra">TRUE</span>, <span class="tok-palabra">FALSE</span>, <span class="tok-palabra">TRUE</span>, <span class="tok-palabra">FALSE</span>)]    <span class="tok-comentario"># 10 30</span>
+v[v <span class="tok-operador">&gt;</span> <span class="tok-numero">15</span>]                          <span class="tok-comentario"># 20 30 40</span>
+
+<span class="tok-comentario"># Negativo: quitar, no quitar nada equivale a copiar</span>
+v[<span class="tok-operador">-</span><span class="tok-numero">1</span>]                      <span class="tok-comentario"># quita la primera</span>
+v[<span class="tok-operador">-</span><span class="tok-funcion">c</span>(<span class="tok-numero">1</span>, <span class="tok-numero">2</span>)]                <span class="tok-comentario"># quita las dos primeras</span></code></pre>
+
+<p>Para data.frames se aplica lo mismo en cada dimensión:</p>
+
+<pre><code class="r"><span class="tok-comentario"># Filas lógicas, columnas por nombre</span>
+df[df$matricula <span class="tok-operador">&gt;</span> <span class="tok-numero">100</span>, <span class="tok-funcion">c</span>(<span class="tok-cadena">"rbd"</span>, <span class="tok-cadena">"nombre"</span>)]
+
+<span class="tok-comentario"># Filas todas, columnas negativas (quita observaciones y fuente)</span>
+df[, <span class="tok-operador">-</span><span class="tok-funcion">c</span>(<span class="tok-funcion">which</span>(<span class="tok-funcion">names</span>(df) <span class="tok-operador">%in%</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"observaciones"</span>, <span class="tok-cadena">"fuente"</span>)))]
+
+<span class="tok-comentario"># which() convierte lógico a posicional</span>
+<span class="tok-funcion">which</span>(df$matricula <span class="tok-operador">&gt;</span> <span class="tok-numero">100</span>)  <span class="tok-comentario"># devuelve los índices que son TRUE</span></code></pre>
+
+<h3>6. Replicar dplyr con base R</h3>
+
+<p>Para fijar la conexión mental tidyverse ↔ base R, replica las operaciones más comunes:</p>
+
+<pre><code class="r"><span class="tok-comentario"># filter(df, matricula &gt; 100)</span>
+df[df$matricula <span class="tok-operador">&gt;</span> <span class="tok-numero">100</span>, ]
+
+<span class="tok-comentario"># select(df, rbd, nombre)</span>
+df[, <span class="tok-funcion">c</span>(<span class="tok-cadena">"rbd"</span>, <span class="tok-cadena">"nombre"</span>)]
+df[<span class="tok-funcion">c</span>(<span class="tok-cadena">"rbd"</span>, <span class="tok-cadena">"nombre"</span>)]      <span class="tok-comentario"># equivalente para data.frames</span>
+
+<span class="tok-comentario"># arrange(df, desc(matricula))</span>
+df[<span class="tok-funcion">order</span>(df$matricula, decreasing <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>), ]
+
+<span class="tok-comentario"># mutate(df, tasa = matricula / 100)</span>
+df$tasa <span class="tok-operador">&lt;-</span> df$matricula <span class="tok-operador">/</span> <span class="tok-numero">100</span>
+
+<span class="tok-comentario"># summarise(df, prom = mean(matricula))</span>
+<span class="tok-funcion">data.frame</span>(prom <span class="tok-operador">=</span> <span class="tok-funcion">mean</span>(df$matricula))
+
+<span class="tok-comentario"># distinct(df, comuna)</span>
+df[<span class="tok-operador">!</span><span class="tok-funcion">duplicated</span>(df$comuna), <span class="tok-cadena">"comuna"</span>]</code></pre>
+
+<div class="dato-clave"><strong>Por qué practicar esto</strong>
+No para reemplazar tidyverse. Para <strong>leerlo</strong>. Cuando audites una función externa que usa <code>df[df$x &gt; 5 &amp; !is.na(df$y), c("a", "b")]</code>, no necesitarás traducir mentalmente: ya la lees como filter + select.
+</div>
+
+<h3>7. Reemplazo (asignación en subset)</h3>
+
+<p>Los mismos operadores funcionan en el lado izquierdo de un <code>&lt;-</code> para modificar:</p>
+
+<pre><code class="r">df$matricula[df$matricula <span class="tok-operador">&lt;</span> <span class="tok-numero">0</span>] <span class="tok-operador">&lt;-</span> <span class="tok-palabra">NA</span>    <span class="tok-comentario"># corregir valores absurdos</span>
+df[df$rbd <span class="tok-operador">==</span> <span class="tok-numero">1234</span>, <span class="tok-cadena">"matricula"</span>] <span class="tok-operador">&lt;-</span> <span class="tok-numero">0</span>    <span class="tok-comentario"># poner en cero una escuela específica</span>
+df$nueva_col <span class="tok-operador">&lt;-</span> <span class="tok-numero">0</span>                       <span class="tok-comentario"># agregar columna</span>
+
+<span class="tok-comentario"># Eliminar una columna:</span>
+df$temp <span class="tok-operador">&lt;-</span> <span class="tok-palabra">NULL</span>                         <span class="tok-comentario"># asignar NULL la borra</span>
+
+<span class="tok-comentario"># Eliminar varias columnas:</span>
+df[, <span class="tok-funcion">c</span>(<span class="tok-cadena">"temp1"</span>, <span class="tok-cadena">"temp2"</span>)] <span class="tok-operador">&lt;-</span> <span class="tok-palabra">NULL</span></code></pre>
+
+<p>Asignación condicional vectorizada — útil para limpieza:</p>
+
+<pre><code class="r"><span class="tok-comentario"># Reemplazar valores específicos</span>
+df$estado[df$estado <span class="tok-operador">==</span> <span class="tok-cadena">"p"</span>] <span class="tok-operador">&lt;-</span> <span class="tok-cadena">"P"</span>
+df$estado[df$estado <span class="tok-operador">==</span> <span class="tok-cadena">""</span>] <span class="tok-operador">&lt;-</span> <span class="tok-palabra">NA</span>
+
+<span class="tok-comentario"># Truncar valores fuera de rango</span>
+df$tasa[df$tasa <span class="tok-operador">&gt;</span> <span class="tok-numero">1</span>] <span class="tok-operador">&lt;-</span> <span class="tok-numero">1</span>
+df$tasa[df$tasa <span class="tok-operador">&lt;</span> <span class="tok-numero">0</span>] <span class="tok-operador">&lt;-</span> <span class="tok-numero">0</span></code></pre>
+
+<h2>Ejercicios resueltos</h2>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 1</h4>
+  <p>Dado el data.frame de abajo, escribe la versión base R de <code>filter(escuelas, comuna == "Viña", matricula &gt;= 200) |&gt; select(rbd, nombre)</code>.</p>
+  <pre><code class="r">escuelas <span class="tok-operador">&lt;-</span> <span class="tok-funcion">data.frame</span>(
+  rbd <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">1</span>, <span class="tok-numero">2</span>, <span class="tok-numero">3</span>, <span class="tok-numero">4</span>),
+  nombre <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"A"</span>, <span class="tok-cadena">"B"</span>, <span class="tok-cadena">"C"</span>, <span class="tok-cadena">"D"</span>),
+  comuna <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-cadena">"Viña"</span>, <span class="tok-cadena">"Concón"</span>, <span class="tok-cadena">"Viña"</span>, <span class="tok-cadena">"Viña"</span>),
+  matricula <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(<span class="tok-numero">180</span>, <span class="tok-numero">250</span>, <span class="tok-numero">300</span>, <span class="tok-numero">220</span>)
+)</code></pre>
+  <details><summary></summary>
+    <pre><code class="r"><span class="tok-comentario"># Versión base R</span>
+escuelas[escuelas$comuna <span class="tok-operador">==</span> <span class="tok-cadena">"Viña"</span> <span class="tok-operador">&amp;</span> escuelas$matricula <span class="tok-operador">&gt;=</span> <span class="tok-numero">200</span>,
+         <span class="tok-funcion">c</span>(<span class="tok-cadena">"rbd"</span>, <span class="tok-cadena">"nombre"</span>)]
+
+<span class="tok-comentario"># Resultado:</span>
+<span class="tok-comentario">#   rbd nombre</span>
+<span class="tok-comentario"># 3   3      C</span>
+<span class="tok-comentario"># 4   4      D</span></code></pre>
+    <p>Importante: los dos <code>$</code> son explícitos. Sin ellos, R buscaría objetos <code>comuna</code> y <code>matricula</code> en el environment global y fallaría. <strong>tidyverse oculta esto con evaluación no estándar (NSE)</strong> — por eso <code>filter(escuelas, comuna == "Viña")</code> funciona sin <code>$</code>. La función filter() "sabe" que esos nombres son columnas del data.frame que recibe.</p>
+  </details>
+</div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 2</h4>
+  <p>Tienes una lista con resultados de un modelo. Extrae el coeficiente "intercept" de tres maneras distintas y explica cuál es preferible.</p>
+  <pre><code class="r">res <span class="tok-operador">&lt;-</span> <span class="tok-funcion">list</span>(
+  coef <span class="tok-operador">=</span> <span class="tok-funcion">c</span>(intercept <span class="tok-operador">=</span> <span class="tok-numero">5.2</span>, edad <span class="tok-operador">=</span> <span class="tok-numero">0.3</span>, genero <span class="tok-operador">=</span> <span class="tok-operador">-</span><span class="tok-numero">1.1</span>),
+  r2 <span class="tok-operador">=</span> <span class="tok-numero">0.45</span>,
+  n <span class="tok-operador">=</span> <span class="tok-numero">1240</span>
+)</code></pre>
+  <details><summary></summary>
+    <pre><code class="r"><span class="tok-comentario"># Forma 1</span>
+res$coef[<span class="tok-cadena">"intercept"</span>]
+<span class="tok-comentario"># intercept</span>
+<span class="tok-comentario">#       5.2          ← vector nombrado de largo 1</span>
+
+<span class="tok-comentario"># Forma 2</span>
+res[[<span class="tok-cadena">"coef"</span>]][<span class="tok-cadena">"intercept"</span>]
+<span class="tok-comentario"># intercept</span>
+<span class="tok-comentario">#       5.2          ← idéntico al anterior</span>
+
+<span class="tok-comentario"># Forma 3</span>
+res$coef[[<span class="tok-cadena">"intercept"</span>]]
+<span class="tok-comentario"># [1] 5.2            ← número plano, sin nombre</span></code></pre>
+    <p><strong>Forma 1 y 2 devuelven un vector nombrado de largo 1.</strong> La forma 3 devuelve el número sin nombre (un double). Si vas a usar el valor en una operación numérica, prefiere la 3. Si lo vas a imprimir manteniendo el nombre como etiqueta, prefiere la 1 o 2.</p>
+  </details>
+</div>
+
+<div class="ejercicio">
+  <h4>Ejercicio resuelto 3</h4>
+  <p>Tienes <code>df</code> con columnas <code>rbd</code>, <code>asistio</code> (0/1) y <code>fecha</code>. Sin usar dplyr, calcula la cantidad de filas donde <code>asistio == 1</code> y la fecha es del año 2024.</p>
+  <details><summary></summary>
+    <pre><code class="r"><span class="tok-comentario"># Filtrar y contar</span>
+<span class="tok-funcion">sum</span>(df$asistio <span class="tok-operador">==</span> <span class="tok-numero">1</span> <span class="tok-operador">&amp;</span> <span class="tok-funcion">format</span>(df$fecha, <span class="tok-cadena">"%Y"</span>) <span class="tok-operador">==</span> <span class="tok-cadena">"2024"</span>, na.rm <span class="tok-operador">=</span> <span class="tok-palabra">TRUE</span>)
+
+<span class="tok-comentario"># O usando nrow() sobre el subset</span>
+<span class="tok-funcion">nrow</span>(df[df$asistio <span class="tok-operador">==</span> <span class="tok-numero">1</span> <span class="tok-operador">&amp;</span> <span class="tok-funcion">format</span>(df$fecha, <span class="tok-cadena">"%Y"</span>) <span class="tok-operador">==</span> <span class="tok-cadena">"2024"</span>, ])
+
+<span class="tok-comentario"># La primera es preferible: opera sobre vectores, no construye un data.frame intermedio.</span>
+<span class="tok-comentario"># Importante na.rm = TRUE — sin él, un solo NA contamina el resultado.</span></code></pre>
+  </details>
+</div>
+
+<h2>Ejercicios propuestos</h2>
+
+<ol>
+  <li>Crea un data.frame con 10 escuelas y agrega una columna que clasifique la matrícula en "baja" (&lt;100), "media" (100-200) y "alta" (&gt;200), usando solo subsetting base (sin <code>case_when</code>).</li>
+  <li>Explica con tus palabras la diferencia entre <code>df[1]</code>, <code>df[[1]]</code> y <code>df[, 1]</code> aplicados a un data.frame y a un tibble. Construye un ejemplo y verifica con <code>class()</code>.</li>
+  <li>Usando un dataset cualquiera de tus minutas, replica un pipeline tidyverse de 3 pasos en base R. Mide cuánto tarda en escribir y en leer cada versión.</li>
+  <li>Investiga qué hace <code>which()</code> y úsalo para reemplazar <code>df[df$x &gt; 5, ]</code>. ¿Cuándo conviene cada forma?</li>
+  <li>Toma un vector con nombres duplicados: <code>v &lt;- c(a = 1, b = 2, a = 3)</code>. ¿Qué devuelven <code>v["a"]</code>, <code>v[["a"]]</code> y <code>v[names(v) == "a"]</code>? Diagnostica las diferencias.</li>
+  <li>Escribe una función <code>extraer_columna(df, nombre_col)</code> que reciba el nombre como string y devuelva siempre un vector, sea <code>df</code> data.frame o tibble.</li>
+</ol>
+
+<h2>Cierre</h2>
+
+<p>Cuando puedas leer una expresión como <code>asistencia[asistencia$rbd %in% rbd_objetivo &amp; !is.na(asistencia$estado), c("fecha", "estado")]</code> y traducirla mentalmente a "filtra por rbd y estado no nulo, conservando fecha y estado", el módulo está cumplido. Esa lectura intuitiva del base R es la habilidad que hace falta para auditar código real.</p>
+
+<nav class="nav-modulo">
+  <a href="02-objetos-tipos.html" class="anterior">
+    <span class="etiqueta">Anterior</span>
+    Módulo 2 · R base: objetos y tipos
+  </a>
+  <a href="04-funciones-vectorizacion.html" class="siguiente">
+    <span class="etiqueta">Siguiente</span>
+    Módulo 4 · Funciones, scope y vectorización
+  </a>
+</nav>
+
+</main>
+</body>
+</html>
